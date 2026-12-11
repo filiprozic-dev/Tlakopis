@@ -1,8 +1,8 @@
 # Roadmap (nacrt)
 
-1. **Planiranje** – odgovori na OPEN_QUESTIONS, finalni TECH_SPEC. ← trenutno
-2. **Postavljanje projekta** – git repo, Android Studio projekt, CI build (GitHub Actions), ikona.
-3. **MVP** – unos, povijest, mjesečni pregled, klasifikacija + testovi.
+1. ✓ **Planiranje** – odgovori na OPEN_QUESTIONS, finalni TECH_SPEC.
+2. ✓ **Postavljanje projekta** – git repo, Gradle projekt, CI build (GitHub Actions), ikona.
+3. ✱ **MVP** – unos, povijest, mjesečni pregled, klasifikacija + testovi. ← trenutno (prva verzija gotova, čeka Filipovo testiranje)
 4. **Graf i statistika.**
 5. **Podsjetnici, izvoz CSV/PDF, uvoz iz Sheetsa.**
 6. **Lokalizacija i pristupačnost.**

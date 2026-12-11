@@ -8,13 +8,23 @@ Cilj: zamijeniti postojeći Google Sheets dnevnik ("Tlak") i ponuditi ga svima p
 - Samo mobitel (Android). Projekt kreće od nule: postoji samo Google Sheets dnevnik, nema postojećeg koda.
 
 ## Status
-- **Faza:** planiranje završeno 2026-12-11; sljedeće je postavljanje Android projekta.
-- Čeka se GitHub repo `filiprozic-dev/tlakopis` i odgovori na preostala pitanja: [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md)
+- **Faza:** MVP u izradi (2026-12-11). Radi: unos/uređivanje/brisanje mjerenja, automatski period dana, procjena tlaka (ESC/ESH ili AHA), mjesečni pregled, postavke.
+- Sljedeće: graf, podsjetnici, izvoz CSV/PDF, uvoz iz tablice. Vidi [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Testna verzija na mobitelu
+1. Na mobitelu otvori [Releases → test-build](https://github.com/filiprozic-dev/Tlakopis/releases/tag/test-build) i skini `tlakopis-test.apk`.
+2. Otvori datoteku; Android će tražiti dopuštenje za instalaciju iz nepoznatih izvora (za preglednik ili Datoteke) – dopusti.
+3. Nova verzija se instalira preko stare, podaci ostaju.
+
+## Razvoj
+- Otvori mapu projekta u Android Studiju, ili iz terminala: `./gradlew :core:test :app:assembleDebug`.
+- Moduli: `core/` (logika, bez Androida), `app/` (aplikacija).
 
 ## Struktura mape
 | Putanja | Sadržaj |
 |---|---|
-| `logo/` | Izvorni logo (1254×1254 PNG) |
+| `logo/` | Izvorni logo i ikona za Play (512×512) |
+| `core/`, `app/` | Kod (vidi Razvoj) |
 | `CLAUDE.md` | Upute za AI sesije (čitati prvo) |
 | `docs/TECH_SPEC.md` | Tehnička specifikacija: model podataka, klasifikacija, ekrani, arhitektura |
 | `docs/SHEETS_ANALYSIS.md` | Analiza postojećeg Google Sheets rješenja |

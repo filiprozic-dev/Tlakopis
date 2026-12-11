@@ -6,7 +6,8 @@ Pročitaj prvo ovo, zatim `docs/DECISIONS.md` i `docs/OPEN_QUESTIONS.md`.
 - Android aplikacija za praćenje krvnog tlaka, besplatna, bez oglasa, na Google Playu.
 - Vlasnik: Filip. Komunikacija na **hrvatskom**. UI aplikacije: hrvatski (ostali jezici – vidi OPEN_QUESTIONS).
 - Nastala kao zamjena za Google Sheets dnevnik – logika je opisana u `docs/SHEETS_ANALYSIS.md`.
-- Radna mapa: `F:\My Drive\IT\Development\Tlakopis` (Google Drive sinkronizirana mapa).
+- Dokumentacija se drži i u Drive mapi `F:\My Drive\IT\Development\Tlakopis`, kod je u GitHub repou.
+- Lokalni build: `./gradlew :core:test :app:assembleDebug`. CI (GitHub Actions) objavljuje APK kao release `test-build`.
 
 ## Pravila rada
 - Ne brisati ni prepisivati postojeće datoteke bez pitanja.
@@ -18,6 +19,6 @@ Pročitaj prvo ovo, zatim `docs/DECISIONS.md` i `docs/OPEN_QUESTIONS.md`.
   (spor sync, konflikti). Kod živi u git repou izvan Drivea.
 
 ## Tehnički okvir (potvrđeno 2026-12-11)
-Kotlin + Jetpack Compose, Room (SQLite), MVVM, Hilt ili ručni DI, WorkManager/AlarmManager za podsjetnike,
+Kotlin + Jetpack Compose, Room (SQLite), MVVM, ručni DI (`TlakopisApp`), WorkManager/AlarmManager za podsjetnike,
 bez INTERNET dozvole. Claude piše kod, Filip testira na mobitelu.
 Kod: GitHub `filiprozic-dev/tlakopis` (javni, MIT). Detalji u `docs/TECH_SPEC.md`.

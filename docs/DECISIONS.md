@@ -31,3 +31,11 @@ Format: `## D-xxx – naslov` · datum · status (prijedlog / prihvaćeno / odba
 - **D-016 – Objava samo za Hrvatsku**, nekomercijalno, bez donacija i bez ikakve zarade. Ime "Tlakopis".
 - **D-017 – Google Play račun** ne postoji još; otvara se (osobni, 25 USD) kad MVP bude spreman. Testeri (12 × 14 dana): Filip možda može skupiti – riješiti prije objave.
 - **D-015/D-006 potvrđeno** prema prijedlogu: politika privatnosti na GitHub Pages, licenca MIT.
+
+## Odluke 2026-12-11 (postavljanje koda)
+- **D-018 – Struktura:** `:core` (čisti Kotlin: klasifikacija, periodi, validacija, statistika – testira se bez Androida) i `:app` (Compose UI, Room, DataStore). Ručni DI preko `TlakopisApp` umjesto Hilta (manje složenosti).
+- **D-019 – Vrijeme mjerenja** sprema se kao lokalni datum-vrijeme (ISO string, bez sekundi). Vremenske zone se ne prate – za osobni dnevnik nije potrebno.
+- **D-020 – Verzije:** AGP 9.5.3 (ugrađeni Kotlin), Kotlin 2.4.21, Gradle 9.9.4, compileSdk 37.1, targetSdk 37, minSdk 26, Compose BOM 2026.12.00, Room 2.8.5.
+- **D-021 – Testne verzije:** GitHub Actions na svaki push na `main` pokreće testove i objavljuje APK kao pre-release `test-build`. Zajednički debug keystore je u repou (`app/debug.keystore`, nije tajna) da se novi APK može instalirati preko staroga.
+- **D-022 – Ikona:** adaptive icon iz loga bez teksta (srce + EKG), bijela pozadina. `logo/play-store-icon-512.png` za Play.
+- **D-023 – UI tekstovi** zasad su hrvatski izravno u kodu; prije dodavanja engleskog prebaciti u `strings.xml`.

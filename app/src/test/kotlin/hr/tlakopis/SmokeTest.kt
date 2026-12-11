@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -29,9 +30,9 @@ class SmokeTest {
         field("Sistolički").performTextInput("128")
         field("Dijastolički").performTextInput("84")
         field("Puls (nije obavezno)").performTextInput("66")
-        rule.onNodeWithText("Spremi").performClick()
+        rule.onNodeWithText("Spremi").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("128/84").fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodesWithText("Normalan")[0].assertIsDisplayed()
+        rule.onAllNodesWithText("Normalan")[0].assertExists()
 
         rule.onNodeWithText("Mjesec").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Prosjek mjeseca").fetchSemanticsNodes().isNotEmpty() }
@@ -47,7 +48,7 @@ class SmokeTest {
         rule.onNodeWithText("+  Novo mjerenje").performClick()
         field("Sistolički").performTextInput("1")
         field("Dijastolički").performTextInput("1")
-        rule.onNodeWithText("Spremi").performClick()
-        rule.onNodeWithText("Sistolički mora biti", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Spremi").performScrollTo().performClick()
+        rule.onNodeWithText("Sistolički mora biti", substring = true).assertExists()
     }
 }

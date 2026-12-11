@@ -1,0 +1,33 @@
+# Dnevnik odluka
+
+Format: `## D-xxx – naslov` · datum · status (prijedlog / prihvaćeno / odbačeno) · razlog.
+
+## D-001 – Android aplikacija umjesto Google Sheetsa
+2026-12-11 · prihvaćeno · Filip želi besplatnu aplikaciju bez oglasa dostupnu svima preko Google Playa.
+
+## D-002 – Bez oglasa, besplatno
+2026-12-11 · prihvaćeno · Cilj projekta je pomoć ljudima, ne zarada.
+
+## D-003 – Klasifikacija tlaka preuzeta iz Sheetsa (AHA 2017)
+2026-12-11 · prijedlog · Već se koristi; ESC/ESH kao opcija čeka odluku (OPEN_QUESTIONS #6).
+
+## D-004 – Kotlin + Jetpack Compose, lokalna Room baza, bez interneta
+2026-12-11 · prijedlog · Nativno, najbolja podrška za Android, najmanje problema s privatnošću i Play pravilima.
+
+## Odluke 2026-12-11 (Filipovi odgovori na OPEN_QUESTIONS)
+- **D-004 prihvaćeno:** Kotlin + Jetpack Compose, samo Android. minSdk 26 (Android 8.0).
+- **D-005 – Uloge:** Claude piše kod, Filip testira na svom Android mobitelu.
+- **D-006 – Repozitorij:** javni GitHub repo `filiprozic-dev/tlakopis` (Filip ga otvara), licenca MIT. Kod izvan Google Drive mape; docs se drže i u repou.
+- **D-007 – Četiri perioda dana, automatski po vremenu mjerenja:** Noć 00–06, Jutro 06–12, Popodne 12–18, Večer 18–24. Granice podesive u postavkama, period se može ručno promijeniti na unosu.
+- **D-003 izmijenjeno – Klasifikacija:** europska ESC/ESH zadano, AHA 2017 (kao u Sheetsu) opcija u postavkama.
+- **D-008 – Polja mjerenja:** sist, dija, puls, napomena. Ruka/položaj/lijekovi zasad ne.
+- **D-009 – Podsjetnici** za mjerenje da; lijekovi kasnije.
+- **D-010 – Izvoz** CSV + PDF izvještaj za liječnika.
+- **D-011 – Uvoz:** iz bilo koje tablice (CSV/XLSX s mapiranjem stupaca). Kasnija faza: uvoz fotografijom ručno pisanog dnevnika (OCR na uređaju, ML Kit, bez interneta; uz obaveznu ručnu provjeru prije spremanja). Uvoz Filipove Sheets tablice nije prioritet (malo podataka).
+- **D-012 – Jedan korisnik** po instalaciji. Osobni cilj tlaka kasnije.
+- **D-013 – Privatnost:** samo lokalno, bez interneta i računa; Android Auto Backup + ručni izvoz/uvoz; bez Health Connecta u MVP-u; PIN/biometrija kasnije.
+- **D-014 – Dizajn:** HR + EN, tamna tema prati sustav, ciljano i za starije (velika slova, malo koraka). Ikonu bez teksta Claude izrađuje iz postojećeg loga.
+- **D-015 – Objava:** politika privatnosti na GitHub Pages.
+- **D-016 – Objava samo za Hrvatsku**, nekomercijalno, bez donacija i bez ikakve zarade. Ime "Tlakopis".
+- **D-017 – Google Play račun** ne postoji još; otvara se (osobni, 25 USD) kad MVP bude spreman. Testeri (12 × 14 dana): Filip možda može skupiti – riješiti prije objave.
+- **D-015/D-006 potvrđeno** prema prijedlogu: politika privatnosti na GitHub Pages, licenca MIT.

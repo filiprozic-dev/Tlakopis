@@ -1,0 +1,23 @@
+# CLAUDE.md – upute za AI sesije na projektu Tlakopis
+
+Pročitaj prvo ovo, zatim `docs/DECISIONS.md` i `docs/OPEN_QUESTIONS.md`.
+
+## O projektu
+- Android aplikacija za praćenje krvnog tlaka, besplatna, bez oglasa, na Google Playu.
+- Vlasnik: Filip. Komunikacija na **hrvatskom**. UI aplikacije: hrvatski (ostali jezici – vidi OPEN_QUESTIONS).
+- Nastala kao zamjena za Google Sheets dnevnik – logika je opisana u `docs/SHEETS_ANALYSIS.md`.
+- Radna mapa: `F:\My Drive\IT\Development\Tlakopis` (Google Drive sinkronizirana mapa).
+
+## Pravila rada
+- Ne brisati ni prepisivati postojeće datoteke bez pitanja.
+- Svaku važnu tehničku odluku upisati u `docs/DECISIONS.md` (datum, odluka, razlog).
+- Kad se pitanje iz `docs/OPEN_QUESTIONS.md` riješi, premjesti odgovor u DECISIONS.
+- Ažuriraj "Status" u `README.md` na kraju sesije.
+- Ne upisivati stvarna mjerenja korisnika u dokumentaciju ili testne podatke – koristiti izmišljene vrijednosti.
+- Napomena: mapa je na Google Driveu – build artefakti (`build/`, `.gradle/`) ne bi trebali biti u njoj
+  (spor sync, konflikti). Kod živi u git repou izvan Drivea.
+
+## Tehnički okvir (potvrđeno 2026-12-11)
+Kotlin + Jetpack Compose, Room (SQLite), MVVM, Hilt ili ručni DI, WorkManager/AlarmManager za podsjetnike,
+bez INTERNET dozvole. Claude piše kod, Filip testira na mobitelu.
+Kod: GitHub `filiprozic-dev/tlakopis` (javni, MIT). Detalji u `docs/TECH_SPEC.md`.

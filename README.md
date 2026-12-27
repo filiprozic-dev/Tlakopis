@@ -1,6 +1,6 @@
 # Tlakopis
 
-Besplatna Android aplikacija za praćenje krvnog tlaka. Bez oglasa, bez računa, bez praćenja korisnika.
+Besplatna aplikacija za praćenje krvnog tlaka za Android i Windows. Bez oglasa, bez računa, bez praćenja korisnika.
 Cilj: zamijeniti postojeći Google Sheets dnevnik ("Tlak") i ponuditi ga svima preko Google Playa.
 
 ## Kome je namijenjena
@@ -8,8 +8,14 @@ Cilj: zamijeniti postojeći Google Sheets dnevnik ("Tlak") i ponuditi ga svima p
 - Samo mobitel (Android). Projekt kreće od nule: postoji samo Google Sheets dnevnik, nema postojećeg koda.
 
 ## Status
-- **Faza:** MVP u izradi (2026-12-11). Radi: unos/uređivanje/brisanje mjerenja, automatski period dana, procjena tlaka (ESC/ESH ili AHA), mjesečni pregled, postavke.
-- Sljedeće: graf, podsjetnici, izvoz CSV/PDF, uvoz iz tablice. Vidi [docs/ROADMAP.md](docs/ROADMAP.md).
+- **Android (2026-12-11):** MVP – unos/uređivanje/brisanje mjerenja, automatsko doba dana, procjena tlaka (ESC/ESH ili AHA), mjesečni pregled, postavke.
+- **Windows (2026-12-27):** preuzimanje mjerenja s tlakomjera Microlife BP A6 PC preko USB-a, ručni unos, popis, mjesečni pregled s grafom, izvoz CSV. Čeka prvo testiranje s pravim tlakomjerom.
+- Sljedeće: provjera s tlakomjerom (oba korisnika), podsjetnici, PDF izvještaj, Play trgovina. Vidi [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Windows program
+1. Otvori [Releases → test-build](https://github.com/filiprozic-dev/Tlakopis/releases/tag/test-build) i skini `Tlakopis-setup.msi`.
+2. Pokreni instalaciju (Windows može upozoriti da je izdavač nepoznat: "Više informacija" → "Svejedno pokreni").
+3. Spoji tlakomjer USB kabelom i klikni **Preuzmi s tlakomjera**. Stari Microlife program mora biti zatvoren.
 
 ## Testna verzija na mobitelu
 1. Na mobitelu otvori [Releases → test-build](https://github.com/filiprozic-dev/Tlakopis/releases/tag/test-build) i skini `tlakopis-test.apk`.
@@ -17,14 +23,15 @@ Cilj: zamijeniti postojeći Google Sheets dnevnik ("Tlak") i ponuditi ga svima p
 3. Nova verzija se instalira preko stare, podaci ostaju.
 
 ## Razvoj
-- Otvori mapu projekta u Android Studiju, ili iz terminala: `./gradlew :core:test :app:assembleDebug`.
-- Moduli: `core/` (logika, bez Androida), `app/` (aplikacija).
+- Otvori mapu projekta u Android Studiju / IntelliJ IDEA, ili iz terminala: `./gradlew :core:test :app:assembleDebug`.
+- Windows program: `./gradlew :desktop:run`, instalacija: `./gradlew :desktop:packageMsi` (na Windowsima).
+- Moduli: `core/` (logika i protokol tlakomjera, bez Androida), `app/` (Android), `desktop/` (Windows).
 
 ## Struktura mape
 | Putanja | Sadržaj |
 |---|---|
 | `logo/` | Izvorni logo i ikona za Play (512×512) |
-| `core/`, `app/` | Kod (vidi Razvoj) |
+| `core/`, `app/`, `desktop/` | Kod (vidi Razvoj) |
 | `CLAUDE.md` | Upute za AI sesije (čitati prvo) |
 | `docs/TECH_SPEC.md` | Tehnička specifikacija: model podataka, klasifikacija, ekrani, arhitektura |
 | `docs/SHEETS_ANALYSIS.md` | Analiza postojećeg Google Sheets rješenja |

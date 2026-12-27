@@ -39,3 +39,11 @@ Format: `## D-xxx – naslov` · datum · status (prijedlog / prihvaćeno / odba
 - **D-021 – Testne verzije:** GitHub Actions na svaki push na `main` pokreće testove i objavljuje APK kao pre-release `test-build`. Zajednički debug keystore je u repou (`app/debug.keystore`, nije tajna) da se novi APK može instalirati preko staroga.
 - **D-022 – Ikona:** adaptive icon iz loga bez teksta (srce + EKG), bijela pozadina. `logo/play-store-icon-512.png` za Play.
 - **D-023 – UI tekstovi** zasad su hrvatski izravno u kodu; prije dodavanja engleskog prebaciti u `strings.xml`.
+
+## Odluke 2026-12-27 (Windows program i tlakomjer)
+- **D-024 – Windows program `:desktop`** (Compose Multiplatform Desktop) koristi isti `:core` kao Android aplikacija. Razlog: Filipov mobitel je službeni i ne dopušta instalaciju APK-a, a stari Microlife BPA program (.NET 2.0) je zastario.
+- **D-025 – Uvoz s tlakomjera Microlife BP A6 PC** (USB HID 04b4:5500) preko hid4java. Protokol je u `core/.../microlife/MicrolifeProtocol.kt`, prema otvorenom kodu (MIT) joergmlpts/blood-pressure-monitor i phako/bpm. Tlakomjer se samo čita (ne mijenjamo sat ni ID korisnika na uređaju). Isti kod se kasnije može koristiti za Android (USB OTG).
+- **D-026 – Pohrana na PC-ju:** SQLite u `%LOCALAPPDATA%\Tlakopis\tlakopis.db`. Ponovno preuzimanje istih mjerenja ne stvara duplikate (UNIQUE na vrijeme + vrijednosti).
+- **D-027 – Izvoz CSV** u formatu za hrvatski Excel: točka-zarez, UTF-8 s BOM-om.
+- **D-028 – Instalacija:** GitHub Actions (windows-latest) gradi `Tlakopis-setup.msi` (s ugrađenom Javom, instalacija po korisniku) i objavljuje ga u release `test-build` uz APK.
+- **Otvoreno:** BP A6 PC ima 2 korisnika; nije provjereno vraća li protokol mjerenja oba korisnika.

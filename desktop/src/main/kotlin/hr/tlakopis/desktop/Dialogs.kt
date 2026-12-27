@@ -1,0 +1,102 @@
+package hr.tlakopis.desktop
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import hr.tlakopis.core.PeriodBoundaries
+import hr.tlakopis.core.Reading
+import hr.tlakopis.core.ReadingValidator
+import hr.tlakopis.core.ValidationIssue
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+@Composable
+fun AddReadingDialog(boundaries: PeriodBoundaries, onDismiss: () -> Unit, onSave: (Reading) -> Unit) {
+    var sys by remember { mutableStateOf("") }
+    var dia by remember { mutableStateOf("") }
+    var pulse by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf(LocalDate.now().format(DATE_FMT)) }
+    var time by remember { mutableStateOf(LocalTime.now().format(TIME_FMT)) }
+    var note by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun digits(s: String) = s.filter(Char::isDigit).take(3)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Dodaj mjerenje") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(sys, { sys = digits(it) }, label = { Text("Sistolički") }, singleLine = true, modifier = Modifier.width(140.dp))
+                    OutlinedTextField(dia, { dia = digits(it) }, label = { Text("Dijastolički") }, singleLine = true, modifier = Modifier.width(140.dp))
+                    OutlinedTextField(pulse, { pulse = digits(it) }, label = { Text("Puls") }, singleLine = true, modifier = Modifier.width(110.dp))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(date, { date = it }, label = { Text("Datum (dd.mm.gggg.)") }, singleLine = true, modifier = Modifier.width(200.dp))
+                    OutlinedTextField(time, { time = it }, label = { Text("Vrijeme (hh:mm)") }, singleLine = true, modifier = Modifier.width(150.dp))
+                }
+                OutlinedTextField(note, { note = it.take(500) }, label = { Text("Napomena") }, modifier = Modifier.width(410.dp))
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val s = sys.toIntOrNull()
+                val d = dia.toIntOrNull()
+                val p = pulse.toIntOrNull()
+                val dt = runCatching {
+                    LocalDateTime.of(LocalDate.parse(date.trim().let { if (it.endsWith('.')) it else "$it." }, DATE_FMT), LocalTime.parse(time.trim(), TIME_FMT))
+                }.getOrNull()
+                val issues = if (s != null && d != null) ReadingValidator.validate(s, d, p) else emptyList()
+                error = when {
+                    s == null || d == null -> "Upiši sistolički i dijastolički tlak."
+                    dt == null -> "Datum ili vrijeme nisu ispravni."
+                    issues.any { it is ValidationIssue.Error } -> "Vrijednosti nisu moguće – provjeri upis."
+                    else -> null
+                }
+                if (error == null) {
+                    onSave(Reading(measuredAt = dt!!, systolic = s!!, diastolic = d!!, pulse = p, period = boundaries.periodFor(dt.toLocalTime()), note = note.trim().ifEmpty { null }))
+                }
+            }) { Text("Spremi") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Odustani") } },
+    )
+}
+
+@Composable
+fun EditReadingDialog(reading: Reading, onDismiss: () -> Unit, onSaveNote: (String?) -> Unit, onDelete: () -> Unit) {
+    var note by remember { mutableStateOf(reading.note ?: "") }
+    var confirmDelete by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${reading.systolic}/${reading.diastolic} · ${reading.measuredAt.format(DATE_FMT)} ${reading.measuredAt.format(TIME_FMT)}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(note, { note = it.take(500) }, label = { Text("Napomena") }, modifier = Modifier.width(400.dp))
+                if (confirmDelete) Text("Klikni \"Obriši\" još jednom za potvrdu.", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSaveNote(note) }) { Text("Spremi") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { if (confirmDelete) onDelete() else confirmDelete = true }) { Text("Obriši") }
+                TextButton(onClick = onDismiss) { Text("Zatvori") }
+            }
+        },
+    )
+}

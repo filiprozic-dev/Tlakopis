@@ -3,11 +3,12 @@
 Pročitaj prvo ovo, zatim `docs/DECISIONS.md` i `docs/OPEN_QUESTIONS.md`.
 
 ## O projektu
-- Android aplikacija za praćenje krvnog tlaka, besplatna, bez oglasa, na Google Playu.
+- Aplikacija za praćenje krvnog tlaka: Android (`:app`, za Google Play) i Windows (`:desktop`, s uvozom s tlakomjera Microlife BP A6 PC). Besplatno, bez oglasa.
+- Filipov mobitel je službeni (APK blokiran) – Windows program mu je glavni alat.
 - Vlasnik: Filip. Komunikacija na **hrvatskom**. UI aplikacije: hrvatski (ostali jezici – vidi OPEN_QUESTIONS).
 - Nastala kao zamjena za Google Sheets dnevnik – logika je opisana u `docs/SHEETS_ANALYSIS.md`.
 - Dokumentacija se drži i u Drive mapi `F:\My Drive\IT\Development\Tlakopis`, kod je u GitHub repou.
-- Lokalni build: `./gradlew :core:test :app:assembleDebug`. CI (GitHub Actions) objavljuje APK kao release `test-build`.
+- Lokalni build: `./gradlew :core:test :app:assembleDebug :desktop:test`. CI (GitHub Actions) objavljuje APK i Windows MSI kao release `test-build`.
 
 ## Pravila rada
 - Ne brisati ni prepisivati postojeće datoteke bez pitanja.

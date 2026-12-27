@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Tlakopis"
-include(":core", ":app")
+include(":core", ":app", ":desktop")

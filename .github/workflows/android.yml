@@ -1,4 +1,4 @@
-name: Android build
+name: Build
 
 on:
   push:
@@ -14,44 +14,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
-
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Install Android platform 37.1
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" > /dev/null
 
-      - name: Unit tests
-        run: ./gradlew :core:test :app:testDebugUnitTest
+      - name: Tests
+        run: ./gradlew :core:test :app:testDebugUnitTest :desktop:test
 
       - name: Build debug APK
-        run: ./gradlew :app:assembleDebug
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: tlakopis-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Publish test APK release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          ./gradlew :app:assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk tlakopis-test.apk
-          gh release delete test-build --yes --cleanup-tag || true
-          gh release create test-build tlakopis-test.apk \
-            --prerelease \
-            --title "Testna verzija (zadnji build)" \
-            --notes "Automatski build zadnjeg commita na main: ${GITHUB_SHA::7}. Instaliraj tlakopis-test.apk na Android mobitel."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: tlakopis-test.apk
 
       - name: Upload test reports
         if: failure()
@@ -61,3 +48,51 @@ jobs:
           path: |
             core/build/reports/tests
             app/build/reports/tests
+            desktop/build/reports/tests
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Windows installer
+        run: ./gradlew :desktop:packageMsi
+        shell: bash
+
+      - name: Collect installer
+        shell: bash
+        run: cp desktop/build/compose/binaries/main/msi/*.msi Tlakopis-setup.msi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-msi
+          path: Tlakopis-setup.msi
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish test release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete test-build --yes --cleanup-tag || true
+          gh release create test-build dist/tlakopis-test.apk dist/Tlakopis-setup.msi \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Testna verzija (zadnji build)" \
+            --notes "Automatski build commita ${GITHUB_SHA::7}.
+          - Windows: preuzmi Tlakopis-setup.msi i pokreni instalaciju.
+          - Android: instaliraj tlakopis-test.apk na mobitel."

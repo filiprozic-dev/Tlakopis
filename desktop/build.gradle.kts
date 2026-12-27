@@ -35,7 +35,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Tlakopis"
-            packageVersion = "1.1.0"
+            packageVersion = "1.2.0"
             description = "Dnevnik krvnog tlaka"
             vendor = "Tlakopis"
             copyright = "MIT licenca"

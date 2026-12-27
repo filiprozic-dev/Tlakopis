@@ -1,39 +1,43 @@
 package hr.tlakopis.desktop
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
@@ -50,6 +54,7 @@ import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 class AppState(val storage: Storage) {
     var readings by mutableStateOf(storage.all())
@@ -59,6 +64,8 @@ class AppState(val storage: Storage) {
     var syncFile by mutableStateOf(storage.syncFile)
         private set
     var autoSetClock by mutableStateOf(storage.autoSetClock)
+        private set
+    var lastDownload by mutableStateOf(storage.lastDownload)
         private set
     var lastSync by mutableStateOf<String?>(null)
         private set
@@ -75,7 +82,7 @@ class AppState(val storage: Storage) {
     fun sync() {
         val f = syncFile ?: return
         lastSync = runCatching { SheetSync.write(f, readings) }
-            .fold({ "Zadnji izvoz: ${java.time.LocalTime.now().format(TIME_FMT)} (${readings.size} mjerenja)" }, { "Izvoz nije uspio: ${it.message}" })
+            .fold({ "Zadnji izvoz u ${java.time.LocalTime.now().format(TIME_FMT)} · ${readings.size} mjerenja" }, { "Izvoz nije uspio: ${it.message}" })
     }
 
     fun changeSyncFile(f: File?) {
@@ -90,6 +97,12 @@ class AppState(val storage: Storage) {
 
     fun fixYear(from: Int, to: Int): Int = storage.addYearFix(from, to).also { reload() }
 
+    fun markDownloaded() {
+        val now = LocalDateTime.now()
+        storage.lastDownload = now
+        lastDownload = now
+    }
+
     fun changeAutoSetClock(v: Boolean) {
         storage.autoSetClock = v
         autoSetClock = v
@@ -101,83 +114,54 @@ class AppState(val storage: Storage) {
     }
 }
 
+enum class Page(val label: String, val icon: String, val subtitle: String) {
+    DASHBOARD("Pregled", "layout-dashboard", "Zadnje mjerenje i trend"),
+    READINGS("Mjerenja", "list", "Sva mjerenja, od najnovijeg"),
+    MONTH("Mjesečno", "calendar-days", "Prosjeci i graf po mjesecima"),
+    SETTINGS("Postavke", "settings", "Tlakomjer, sinkronizacija i smjernice"),
+}
+
 fun main() = application {
     val state = remember { AppState(Storage()) }
     Window(
         onCloseRequest = ::exitApplication,
         title = "Tlakopis",
         icon = painterResource("tlakopis.png"),
-        state = rememberWindowState(size = DpSize(1150.dp, 800.dp)),
+        state = rememberWindowState(size = DpSize(1240.dp, 840.dp)),
     ) {
-        MaterialTheme(colorScheme = AppColors) {
+        MaterialTheme(colorScheme = AppColors, typography = AppTypography) {
             App(state, window)
         }
     }
 }
 
+/** Akcije koje se mogu pokrenuti s više ekrana. */
+class AppActions(
+    val download: () -> Unit,
+    val setClock: () -> Unit,
+    val add: () -> Unit,
+    val exportCsv: () -> Unit,
+    val edit: (Reading) -> Unit,
+    val fixYear: (Int, Int) -> Unit,
+    val chooseSyncFile: () -> Unit,
+    val diagnostics: () -> Unit,
+)
+
 @Composable
 fun App(state: AppState, frame: Frame) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var tab by remember { mutableIntStateOf(0) }
+    var page by remember { mutableStateOf(Page.DASHBOARD) }
     var showAdd by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Reading?>(null) }
 
     fun message(text: String) = scope.launch { snackbar.showSnackbar(text) }
 
-    fun downloadFromDevice() {
+    fun deviceTask(work: () -> String) {
         state.busy = true
         scope.launch {
             try {
-                val (download, added) = withContext(Dispatchers.IO) {
-                    val d = DeviceImport.download(setClockFirst = state.autoSetClock)
-                    d to state.storage.insertAll(
-                        DeviceImport.toReadings(d, state.storage.boundaries, state.storage.yearFixes()),
-                        source = "microlife",
-                        deviceUser = d.userId.ifEmpty { null },
-                        raws = d.readings.map { it.raw },
-                    )
-                }
-                state.reload()
-                message(
-                    "Na tlakomjeru ${download.readings.size} mjerenja" +
-                        (if (download.userId.isNotEmpty()) " (korisnik ${download.userId})" else "") +
-                        ", novih spremljeno: $added.",
-                )
-            } catch (e: Throwable) {
-                message(e.message ?: "Greška pri preuzimanju: ${e::class.simpleName}")
-            } finally {
-                state.busy = false
-            }
-        }
-    }
-
-    fun setClock() {
-        state.busy = true
-        scope.launch {
-            try {
-                val t = withContext(Dispatchers.IO) { DeviceImport.setClock() }
-                message("Sat tlakomjera postavljen na ${t.format(DATE_FMT)} ${t.format(TIME_FMT)}. Provjeri na zaslonu tlakomjera.")
-            } catch (e: Throwable) {
-                message(e.message ?: "Postavljanje sata nije uspjelo: ${e::class.simpleName}")
-            } finally {
-                state.busy = false
-            }
-        }
-    }
-
-    fun saveDiagnostics() {
-        val dialog = FileDialog(frame, "Spremi sirove podatke", FileDialog.SAVE).apply {
-            file = "tlakopis-sirovi-podaci.txt"
-            isVisible = true
-        }
-        val name = dialog.file ?: return
-        val file = File(dialog.directory, name)
-        state.busy = true
-        scope.launch {
-            try {
-                withContext(Dispatchers.IO) { file.writeText(DeviceImport.diagnostics()) }
-                message("Spremljeno: ${file.absolutePath}")
+                message(withContext(Dispatchers.IO) { work() })
             } catch (e: Throwable) {
                 message(e.message ?: "Greška: ${e::class.simpleName}")
             } finally {
@@ -186,63 +170,86 @@ fun App(state: AppState, frame: Frame) {
         }
     }
 
-    fun chooseSyncFile() {
-        val dialog = FileDialog(frame, "Datoteka za Google Sheets (u Google Drive mapi)", FileDialog.SAVE).apply {
-            file = "tlakopis-sync.csv"
-            isVisible = true
-        }
-        val name = dialog.file ?: return
-        state.changeSyncFile(File(dialog.directory, if (name.endsWith(".csv", true)) name else "$name.csv"))
-        message(state.lastSync ?: "")
-    }
-
-    fun exportCsv() {
-        val dialog = FileDialog(frame, "Izvezi mjerenja", FileDialog.SAVE).apply {
-            file = "tlakopis-${LocalDate.now()}.csv"
-            isVisible = true
-        }
-        val name = dialog.file ?: return
-        val file = File(dialog.directory, if (name.endsWith(".csv", true)) name else "$name.csv")
-        runCatching { CsvExport.write(file, state.readings, state.guideline) }
-            .onSuccess { message("Spremljeno: ${file.absolutePath}") }
-            .onFailure { message("Izvoz nije uspio: ${it.message}") }
-    }
-
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Surface(color = MaterialTheme.colorScheme.primaryContainer) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Image(painterResource("tlakopis.png"), null, Modifier.size(40.dp))
-                    Text("Tlakopis", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = BrandTeal)
-                    Spacer(Modifier.weight(1f))
-                    Button(onClick = ::downloadFromDevice, enabled = !state.busy) {
-                        if (state.busy) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Text("Preuzmi s tlakomjera")
-                    }
-                    OutlinedButton(onClick = ::setClock, enabled = !state.busy) { Text("Postavi sat tlakomjera") }
-                    OutlinedButton(onClick = { showAdd = true }) { Text("Dodaj ručno") }
-                    OutlinedButton(onClick = ::exportCsv, enabled = state.readings.isNotEmpty()) { Text("Izvezi CSV") }
+    val actions = AppActions(
+        download = {
+            deviceTask {
+                val d = DeviceImport.download(setClockFirst = state.autoSetClock)
+                val added = state.storage.insertAll(
+                    DeviceImport.toReadings(d, state.storage.boundaries, state.storage.yearFixes()),
+                    source = "microlife",
+                    deviceUser = d.userId.ifEmpty { null },
+                    raws = d.readings.map { it.raw },
+                )
+                state.reload()
+                state.markDownloaded()
+                "Na tlakomjeru ${d.readings.size} mjerenja" +
+                    (if (d.userId.isNotEmpty()) " (korisnik ${d.userId})" else "") +
+                    ". Novih: $added." + (if (state.autoSetClock) " Sat tlakomjera postavljen." else "")
+            }
+        },
+        setClock = {
+            deviceTask {
+                val t = DeviceImport.setClock()
+                "Sat tlakomjera postavljen na ${t.format(DATE_FMT)} ${t.format(TIME_FMT)}. Provjeri na zaslonu tlakomjera."
+            }
+        },
+        add = { showAdd = true },
+        exportCsv = {
+            val dialog = FileDialog(frame, "Izvezi mjerenja", FileDialog.SAVE).apply {
+                file = "tlakopis-${LocalDate.now()}.csv"
+                isVisible = true
+            }
+            dialog.file?.let { name ->
+                val file = File(dialog.directory, if (name.endsWith(".csv", true)) name else "$name.csv")
+                runCatching { CsvExport.write(file, state.readings, state.guideline) }
+                    .onSuccess { message("Spremljeno: ${file.absolutePath}") }
+                    .onFailure { message("Izvoz nije uspio: ${it.message}") }
+            }
+        },
+        edit = { editing = it },
+        fixYear = { from, to ->
+            val n = state.fixYear(from, to)
+            message("Ispravljeno $n mjerenja: $from → $to. Ispravak vrijedi i za sljedeća preuzimanja.")
+        },
+        chooseSyncFile = {
+            val dialog = FileDialog(frame, "Datoteka za Google Sheets (u Google Drive mapi)", FileDialog.SAVE).apply {
+                file = "tlakopis-sync.csv"
+                isVisible = true
+            }
+            dialog.file?.let { name ->
+                state.changeSyncFile(File(dialog.directory, if (name.endsWith(".csv", true)) name else "$name.csv"))
+                message(state.lastSync ?: "")
+            }
+        },
+        diagnostics = {
+            val dialog = FileDialog(frame, "Spremi sirove podatke", FileDialog.SAVE).apply {
+                file = "tlakopis-sirovi-podaci.txt"
+                isVisible = true
+            }
+            dialog.file?.let { name ->
+                val file = File(dialog.directory, name)
+                deviceTask {
+                    file.writeText(DeviceImport.diagnostics())
+                    "Spremljeno: ${file.absolutePath}"
                 }
             }
-            PrimaryTabRow(selectedTabIndex = tab) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Mjerenja") })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Mjesečni pregled") })
-                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Postavke") })
-            }
-            when (tab) {
-                0 -> ReadingsTab(state, onEdit = { editing = it }, onFixYear = { from, to ->
-                    val n = state.fixYear(from, to)
-                    message("Ispravljeno $n mjerenja: $from → $to. Ispravak vrijedi i za sljedeća preuzimanja.")
-                })
-                1 -> MonthTab(state)
-                else -> SettingsTab(state, onChooseSyncFile = ::chooseSyncFile, onDiagnostics = ::saveDiagnostics)
+        },
+    )
+
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = Canvas) { padding ->
+        Row(Modifier.fillMaxSize().padding(padding)) {
+            Sidebar(page, onSelect = { page = it }, state)
+            VerticalDivider(color = Line)
+            Column(Modifier.fillMaxSize()) {
+                PageHeader(page, state, actions)
+                Box(Modifier.fillMaxSize()) {
+                    when (page) {
+                        Page.DASHBOARD -> DashboardPage(state, actions, onOpenReadings = { page = Page.READINGS })
+                        Page.READINGS -> ReadingsPage(state, actions)
+                        Page.MONTH -> MonthPage(state)
+                        Page.SETTINGS -> SettingsPage(state, actions)
+                    }
+                }
             }
         }
     }
@@ -276,56 +283,100 @@ fun App(state: AppState, frame: Frame) {
 }
 
 @Composable
-private fun SettingsTab(state: AppState, onChooseSyncFile: () -> Unit, onDiagnostics: () -> Unit) {
-    Column(Modifier.padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Smjernice za procjenu tlaka", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GuidelineButton("Europske (ESC/ESH)", Guideline.ESC_ESH, state)
-            GuidelineButton("Američke (AHA)", Guideline.AHA, state)
-        }
-        Spacer(Modifier.size(12.dp))
-        Text("Tlakomjer", style = MaterialTheme.typography.titleMedium)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = state.autoSetClock, onCheckedChange = state::changeAutoSetClock)
-            Text("Kod svakog preuzimanja postavi sat tlakomjera prema računalu")
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onDiagnostics, enabled = !state.busy) { Text("Spremi sirove podatke s tlakomjera…") }
-            Text("Za analizu polja koja još nisu dekodirana (AFIB, MAM).", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.size(12.dp))
-        Text("Sinkronizacija s Google Sheetsom", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Program kod pokretanja i nakon svake promjene zapiše sva mjerenja u odabranu datoteku. Odaberi datoteku u " +
-                "Google Drive mapi – Drive je podigne, a skripta u tvom Google Sheetu je učita.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text("Datoteka: ${state.syncFile?.absolutePath ?: "nije odabrana"}")
-        state.lastSync?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onChooseSyncFile) { Text("Odaberi datoteku…") }
-            if (state.syncFile != null) {
-                OutlinedButton(onClick = { state.sync() }) { Text("Izvezi sada") }
-                TextButton(onClick = { state.changeSyncFile(null) }) { Text("Isključi") }
+private fun Sidebar(page: Page, onSelect: (Page) -> Unit, state: AppState) {
+    Column(
+        Modifier.width(236.dp).fillMaxHeight().background(Color.White).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource("tlakopis.png"), null, Modifier.size(36.dp))
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text("Tlakopis", style = MaterialTheme.typography.titleLarge, color = BrandTeal, fontWeight = FontWeight.Bold)
+                Text("Dnevnik tlaka", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
         }
-        Spacer(Modifier.size(12.dp))
-        Text("Podaci", style = MaterialTheme.typography.titleMedium)
-        Text("Mjerenja se spremaju samo na ovo računalo: ${Storage.defaultFile().absolutePath}")
-        Spacer(Modifier.size(12.dp))
-        Text(
-            "Tlakopis nije medicinski uređaj i ne zamjenjuje savjet liječnika. Komunikacija s Microlife tlakomjerom temelji se na " +
-                "otvorenom kodu projekata joergmlpts/blood-pressure-monitor i phako/bpm (MIT licenca).",
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Page.entries.forEach { p ->
+            val selected = p == page
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (selected) TealSoft else Color.Transparent)
+                    .clickable { onSelect(p) }
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                AppIcon(p.icon, tint = if (selected) BrandTeal else Muted)
+                Text(
+                    p.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (selected) BrandTeal else Ink,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppIcon("usb", Modifier.size(16.dp))
+                Text("Microlife BP A6 PC", style = MaterialTheme.typography.labelMedium, color = Ink)
+            }
+            Text(
+                state.lastDownload?.let { "Preuzeto ${it.format(DATE_FMT)} u ${it.format(TIME_FMT)}" } ?: "Još nije preuzimano",
+                style = MaterialTheme.typography.bodySmall,
+                color = Muted,
+            )
+            if (state.syncFile != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                    AppIcon("cloud-upload", Modifier.size(16.dp))
+                    Text("Sheets sinkronizacija", style = MaterialTheme.typography.labelMedium, color = Ink)
+                }
+                state.lastSync?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
+            }
+        }
     }
 }
 
 @Composable
-private fun GuidelineButton(label: String, g: Guideline, state: AppState) {
-    if (state.guideline == g) Button(onClick = {}) { Text(label) }
-    else OutlinedButton(onClick = { state.changeGuideline(g) }) { Text(label) }
+private fun PageHeader(page: Page, state: AppState, actions: AppActions) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(page.label, style = MaterialTheme.typography.headlineMedium, color = Ink)
+            Text(page.subtitle, style = MaterialTheme.typography.bodyMedium, color = Muted)
+        }
+        OutlinedButton(onClick = actions.add, modifier = Modifier.height(44.dp).pointerHoverIcon(PointerIcon.Hand)) {
+            AppIcon("plus", Modifier.size(18.dp), tint = BrandTeal)
+            Spacer(Modifier.width(8.dp))
+            Text("Dodaj ručno")
+        }
+        if (page == Page.READINGS || page == Page.MONTH) {
+            OutlinedButton(onClick = actions.exportCsv, enabled = state.readings.isNotEmpty(), modifier = Modifier.height(44.dp).pointerHoverIcon(PointerIcon.Hand)) {
+                AppIcon("file-down", Modifier.size(18.dp), tint = BrandTeal)
+                Spacer(Modifier.width(8.dp))
+                Text("Izvezi CSV")
+            }
+        }
+        Button(
+            onClick = actions.download,
+            enabled = !state.busy,
+            modifier = Modifier.height(44.dp).pointerHoverIcon(PointerIcon.Hand),
+            colors = ButtonDefaults.buttonColors(containerColor = BrandTeal),
+        ) {
+            if (state.busy) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+            } else {
+                AppIcon("download", Modifier.size(18.dp), tint = Color.White)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text("Preuzmi s tlakomjera")
+        }
+    }
 }
-
-@Composable
-fun SmallTextButton(text: String, onClick: () -> Unit) = TextButton(onClick = onClick) { Text(text) }

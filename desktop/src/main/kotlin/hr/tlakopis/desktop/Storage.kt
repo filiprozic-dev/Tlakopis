@@ -186,6 +186,10 @@ class Storage(file: File = defaultFile()) {
         get() = get("sync_file")?.takeIf { it.isNotBlank() }?.let(::File)
         set(v) { put("sync_file", v?.absolutePath ?: "") }
 
+    var lastDownload: LocalDateTime?
+        get() = get("last_download")?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+        set(v) { put("last_download", v?.withNano(0)?.toString() ?: "") }
+
     /** Postavlja li se sat tlakomjera automatski kod svakog preuzimanja. */
     var autoSetClock: Boolean
         get() = get("auto_set_clock") == "1"

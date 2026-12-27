@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.Image
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -53,9 +56,44 @@ class AppState(val storage: Storage) {
         private set
     var guideline by mutableStateOf(storage.guideline)
         private set
+    var syncFile by mutableStateOf(storage.syncFile)
+        private set
+    var autoSetClock by mutableStateOf(storage.autoSetClock)
+        private set
+    var lastSync by mutableStateOf<String?>(null)
+        private set
     var busy by mutableStateOf(false)
 
-    fun reload() { readings = storage.all() }
+    init { sync() }
+
+    /** Ponovno učitava mjerenja i, ako je zadana datoteka za sinkronizaciju, osvježava je. */
+    fun reload() {
+        readings = storage.all()
+        sync()
+    }
+
+    fun sync() {
+        val f = syncFile ?: return
+        lastSync = runCatching { SheetSync.write(f, readings) }
+            .fold({ "Zadnji izvoz: ${java.time.LocalTime.now().format(TIME_FMT)} (${readings.size} mjerenja)" }, { "Izvoz nije uspio: ${it.message}" })
+    }
+
+    fun changeSyncFile(f: File?) {
+        storage.syncFile = f
+        syncFile = f
+        lastSync = null
+        sync()
+    }
+
+    /** Godine u budućnosti – znak krivo podešenog sata tlakomjera. */
+    val futureYears: List<Int> get() = readings.map { it.measuredAt.year }.filter { it > java.time.Year.now().value }.distinct().sorted()
+
+    fun fixYear(from: Int, to: Int): Int = storage.addYearFix(from, to).also { reload() }
+
+    fun changeAutoSetClock(v: Boolean) {
+        storage.autoSetClock = v
+        autoSetClock = v
+    }
 
     fun changeGuideline(g: Guideline) {
         storage.guideline = g
@@ -92,11 +130,12 @@ fun App(state: AppState, frame: Frame) {
         scope.launch {
             try {
                 val (download, added) = withContext(Dispatchers.IO) {
-                    val d = DeviceImport.download()
+                    val d = DeviceImport.download(setClockFirst = state.autoSetClock)
                     d to state.storage.insertAll(
-                        DeviceImport.toReadings(d, state.storage.boundaries),
+                        DeviceImport.toReadings(d, state.storage.boundaries, state.storage.yearFixes()),
                         source = "microlife",
                         deviceUser = d.userId.ifEmpty { null },
+                        raws = d.readings.map { it.raw },
                     )
                 }
                 state.reload()
@@ -111,6 +150,50 @@ fun App(state: AppState, frame: Frame) {
                 state.busy = false
             }
         }
+    }
+
+    fun setClock() {
+        state.busy = true
+        scope.launch {
+            try {
+                val t = withContext(Dispatchers.IO) { DeviceImport.setClock() }
+                message("Sat tlakomjera postavljen na ${t.format(DATE_FMT)} ${t.format(TIME_FMT)}. Provjeri na zaslonu tlakomjera.")
+            } catch (e: Throwable) {
+                message(e.message ?: "Postavljanje sata nije uspjelo: ${e::class.simpleName}")
+            } finally {
+                state.busy = false
+            }
+        }
+    }
+
+    fun saveDiagnostics() {
+        val dialog = FileDialog(frame, "Spremi sirove podatke", FileDialog.SAVE).apply {
+            file = "tlakopis-sirovi-podaci.txt"
+            isVisible = true
+        }
+        val name = dialog.file ?: return
+        val file = File(dialog.directory, name)
+        state.busy = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { file.writeText(DeviceImport.diagnostics()) }
+                message("Spremljeno: ${file.absolutePath}")
+            } catch (e: Throwable) {
+                message(e.message ?: "Greška: ${e::class.simpleName}")
+            } finally {
+                state.busy = false
+            }
+        }
+    }
+
+    fun chooseSyncFile() {
+        val dialog = FileDialog(frame, "Datoteka za Google Sheets (u Google Drive mapi)", FileDialog.SAVE).apply {
+            file = "tlakopis-sync.csv"
+            isVisible = true
+        }
+        val name = dialog.file ?: return
+        state.changeSyncFile(File(dialog.directory, if (name.endsWith(".csv", true)) name else "$name.csv"))
+        message(state.lastSync ?: "")
     }
 
     fun exportCsv() {
@@ -143,6 +226,7 @@ fun App(state: AppState, frame: Frame) {
                         }
                         Text("Preuzmi s tlakomjera")
                     }
+                    OutlinedButton(onClick = ::setClock, enabled = !state.busy) { Text("Postavi sat tlakomjera") }
                     OutlinedButton(onClick = { showAdd = true }) { Text("Dodaj ručno") }
                     OutlinedButton(onClick = ::exportCsv, enabled = state.readings.isNotEmpty()) { Text("Izvezi CSV") }
                 }
@@ -153,9 +237,12 @@ fun App(state: AppState, frame: Frame) {
                 Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Postavke") })
             }
             when (tab) {
-                0 -> ReadingsTab(state, onEdit = { editing = it })
+                0 -> ReadingsTab(state, onEdit = { editing = it }, onFixYear = { from, to ->
+                    val n = state.fixYear(from, to)
+                    message("Ispravljeno $n mjerenja: $from → $to. Ispravak vrijedi i za sljedeća preuzimanja.")
+                })
                 1 -> MonthTab(state)
-                else -> SettingsTab(state)
+                else -> SettingsTab(state, onChooseSyncFile = ::chooseSyncFile, onDiagnostics = ::saveDiagnostics)
             }
         }
     }
@@ -176,19 +263,51 @@ fun App(state: AppState, frame: Frame) {
         EditReadingDialog(
             reading = r,
             onDismiss = { editing = null },
-            onSaveNote = { note -> state.storage.updateNote(r.id, note); state.reload(); editing = null },
+            onSave = { note, dt ->
+                state.storage.updateNote(r.id, note)
+                val ok = dt == r.measuredAt || state.storage.updateDateTime(r.id, dt, state.storage.boundaries.periodFor(dt.toLocalTime()))
+                state.reload()
+                editing = null
+                if (!ok) message("Mjerenje s tim datumom i vrijednostima već postoji.")
+            },
             onDelete = { state.storage.delete(r.id); state.reload(); editing = null; message("Mjerenje obrisano.") },
         )
     }
 }
 
 @Composable
-private fun SettingsTab(state: AppState) {
-    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun SettingsTab(state: AppState, onChooseSyncFile: () -> Unit, onDiagnostics: () -> Unit) {
+    Column(Modifier.padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Smjernice za procjenu tlaka", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GuidelineButton("Europske (ESC/ESH)", Guideline.ESC_ESH, state)
             GuidelineButton("Američke (AHA)", Guideline.AHA, state)
+        }
+        Spacer(Modifier.size(12.dp))
+        Text("Tlakomjer", style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = state.autoSetClock, onCheckedChange = state::changeAutoSetClock)
+            Text("Kod svakog preuzimanja postavi sat tlakomjera prema računalu")
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onDiagnostics, enabled = !state.busy) { Text("Spremi sirove podatke s tlakomjera…") }
+            Text("Za analizu polja koja još nisu dekodirana (AFIB, MAM).", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.size(12.dp))
+        Text("Sinkronizacija s Google Sheetsom", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Program kod pokretanja i nakon svake promjene zapiše sva mjerenja u odabranu datoteku. Odaberi datoteku u " +
+                "Google Drive mapi – Drive je podigne, a skripta u tvom Google Sheetu je učita.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text("Datoteka: ${state.syncFile?.absolutePath ?: "nije odabrana"}")
+        state.lastSync?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onChooseSyncFile) { Text("Odaberi datoteku…") }
+            if (state.syncFile != null) {
+                OutlinedButton(onClick = { state.sync() }) { Text("Izvezi sada") }
+                TextButton(onClick = { state.changeSyncFile(null) }) { Text("Isključi") }
+            }
         }
         Spacer(Modifier.size(12.dp))
         Text("Podaci", style = MaterialTheme.typography.titleMedium)

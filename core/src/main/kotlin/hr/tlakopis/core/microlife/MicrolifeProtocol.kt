@@ -17,7 +17,7 @@ import java.time.format.DateTimeFormatter
  *  - CMD 0x22 vraća sva mjerenja: 4 hex znamenke broj zapisa, ID korisnika, zatim zapisi od 32 znaka
  *    (yyMMddHHmm na početku, na pozicijama 16–24 32-bitna riječ: sist | dija << 10 | puls << 20).
  *
- * Tlakomjer se ovdje samo čita – ništa se ne mijenja na uređaju.
+ * Na uređaju se mijenja samo sat (CMD 0x27), i to samo kad korisnik to zatraži.
  */
 
 /** Prijenos HID izvještaja (implementira ga platforma: Windows/hid4java, Android/UsbManager...). */
@@ -29,9 +29,24 @@ interface HidTransport {
     fun read(timeoutMs: Int): ByteArray?
 }
 
-data class DeviceReading(val measuredAt: LocalDateTime, val systolic: Int, val diastolic: Int, val pulse: Int)
+/**
+ * Jedno mjerenje s tlakomjera. [raw] je cijeli zapis od 32 znaka – sadrži i polja čije značenje još nije
+ * poznato (vjerojatno oznake za AFIB / nepravilan otkucaj i MAM), pa ga čuvamo za kasnije dekodiranje.
+ */
+data class DeviceReading(
+    val measuredAt: LocalDateTime,
+    val systolic: Int,
+    val diastolic: Int,
+    val pulse: Int,
+    val raw: String = "",
+) {
+    /** Znakovi 10–15 zapisa (prema phako/bpm moguće vezani uz detekciju aritmije). */
+    val flags: String get() = if (raw.length >= 16) raw.substring(10, 16) else ""
+}
 
-data class DeviceDownload(val userId: String, val readings: List<DeviceReading>)
+data class DeviceDownload(val userId: String, val readings: List<DeviceReading>, val rawResponse: String = "")
+
+data class DeviceInfo(val userId: String, val version: String)
 
 class MicrolifeException(message: String) : Exception(message)
 
@@ -40,6 +55,8 @@ object MicrolifeProtocol {
     const val PRODUCT_ID = 0x5500
 
     const val CMD_CYCLES = 0x22
+    const val CMD_GET_ID = 0x24
+    const val CMD_SET_DATETIME = 0x27
     private val PREFIX = byteArrayOf(0x12, 0x16, 0x18)
     private const val ACK: Byte = 0x06
     private const val HEADER_LENGTH = 32
@@ -86,17 +103,46 @@ object MicrolifeProtocol {
             if (start + RECORD_LENGTH > text.length) return@mapNotNull null
             parseRecord(text.substring(start, start + RECORD_LENGTH))
         }
-        return DeviceDownload(user, readings)
+        return DeviceDownload(user, readings, text)
+    }
+
+    /** Odgovor na CMD_GET_ID: 22 hex znaka ID-a korisnika, zarez, verzija (npr. "05.00"). */
+    fun parseInfo(body: ByteArray): DeviceInfo {
+        val text = String(body, Charsets.US_ASCII)
+        val id = decodeId(text.take(22))
+        val version = text.substringAfter(',', "").takeWhile { it != '\r' && it != '\n' }.trim()
+        return DeviceInfo(id, version)
+    }
+
+    private fun bcd(v: Int): Int = 16 * (v / 10) + v % 10
+
+    /**
+     * Argument naredbe za postavljanje sata: 40 bajtova (mjesec, dan, stoljeće, godina, sat, minuta, sekunda u BCD-u,
+     * ostalo nule), kodirano kao mali hex ASCII + 2 znaka kontrolnog zbroja – kao u joergmlpts/bpm_usb.py.
+     */
+    fun dateTimeArgument(dt: LocalDateTime): ByteArray {
+        val arg = IntArray(40)
+        arg[0] = bcd(dt.monthValue)
+        arg[1] = bcd(dt.dayOfMonth)
+        arg[2] = bcd(dt.year / 100)
+        arg[3] = bcd(dt.year % 100)
+        arg[4] = bcd(dt.hour)
+        arg[5] = bcd(dt.minute)
+        arg[6] = bcd(dt.second)
+        val hex = arg.joinToString("") { "%02x".format(it) }
+        val sum = hex.sumOf { it.code } % 256
+        return (hex + "%02x".format(sum)).toByteArray(Charsets.US_ASCII)
     }
 
     fun parseRecord(record: String): DeviceReading? {
+        if (record.length < RECORD_LENGTH) return null
         val dt = runCatching { LocalDateTime.parse(record.substring(0, 10), RECORD_DATE) }.getOrNull() ?: return null
         val word = record.substring(16, 24).toLongOrNull(16) ?: return null
         val sys = (word and 1023).toInt()
         val dia = ((word shr 10) and 1023).toInt()
         val pulse = ((word shr 20) and 1023).toInt()
         if (sys == 0 || dia == 0) return null
-        return DeviceReading(dt, sys, dia, pulse)
+        return DeviceReading(dt, sys, dia, pulse, record)
     }
 
     /** ID korisnika je ASCII kodiran kao hex parovi, dopunjen ne-alfanumeričkim znakovima. */
@@ -131,4 +177,27 @@ class MicrolifeClient(private val transport: HidTransport, private val maxRetrie
     }
 
     fun download(): DeviceDownload = MicrolifeProtocol.parseCycles(command(MicrolifeProtocol.CMD_CYCLES))
+
+    fun info(): DeviceInfo = MicrolifeProtocol.parseInfo(command(MicrolifeProtocol.CMD_GET_ID))
+
+    /** Postavlja sat tlakomjera. Ovo je jedina naredba koja nešto mijenja na uređaju. */
+    fun setDateTime(dt: LocalDateTime) {
+        val cmd = MicrolifeProtocol.frame(byteArrayOf(0x12, 0x16, 0x18, MicrolifeProtocol.CMD_SET_DATETIME.toByte()))
+        repeat(maxRetries) {
+            transport.write(cmd)
+            val ack = readAll()
+            if (ack.size == 1 && ack[0] == ACK_BYTE) {
+                MicrolifeProtocol.dateTimeArgument(dt).toList().chunked(7).forEach {
+                    transport.write(MicrolifeProtocol.frame(it.toByteArray()))
+                }
+                readAll()
+                return
+            }
+        }
+        throw MicrolifeException("Tlakomjer nije prihvatio postavljanje sata.")
+    }
+
+    private companion object {
+        const val ACK_BYTE: Byte = 0x06
+    }
 }

@@ -59,9 +59,7 @@ fun AddReadingDialog(boundaries: PeriodBoundaries, onDismiss: () -> Unit, onSave
                 val s = sys.toIntOrNull()
                 val d = dia.toIntOrNull()
                 val p = pulse.toIntOrNull()
-                val dt = runCatching {
-                    LocalDateTime.of(LocalDate.parse(date.trim().let { if (it.endsWith('.')) it else "$it." }, DATE_FMT), LocalTime.parse(time.trim(), TIME_FMT))
-                }.getOrNull()
+                val dt = parseDateTime(date, time)
                 val issues = if (s != null && d != null) ReadingValidator.validate(s, d, p) else emptyList()
                 error = when {
                     s == null || d == null -> "Upiši sistolički i dijastolički tlak."
@@ -79,19 +77,32 @@ fun AddReadingDialog(boundaries: PeriodBoundaries, onDismiss: () -> Unit, onSave
 }
 
 @Composable
-fun EditReadingDialog(reading: Reading, onDismiss: () -> Unit, onSaveNote: (String?) -> Unit, onDelete: () -> Unit) {
+fun EditReadingDialog(reading: Reading, onDismiss: () -> Unit, onSave: (String?, LocalDateTime) -> Unit, onDelete: () -> Unit) {
     var note by remember { mutableStateOf(reading.note ?: "") }
+    var date by remember { mutableStateOf(reading.measuredAt.format(DATE_FMT)) }
+    var time by remember { mutableStateOf(reading.measuredAt.format(TIME_FMT)) }
+    var error by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("${reading.systolic}/${reading.diastolic} · ${reading.measuredAt.format(DATE_FMT)} ${reading.measuredAt.format(TIME_FMT)}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(date, { date = it }, label = { Text("Datum (dd.mm.gggg.)") }, singleLine = true, modifier = Modifier.width(200.dp))
+                    OutlinedTextField(time, { time = it }, label = { Text("Vrijeme (hh:mm)") }, singleLine = true, modifier = Modifier.width(150.dp))
+                }
                 OutlinedTextField(note, { note = it.take(500) }, label = { Text("Napomena") }, modifier = Modifier.width(400.dp))
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (confirmDelete) Text("Klikni \"Obriši\" još jednom za potvrdu.", color = MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { TextButton(onClick = { onSaveNote(note) }) { Text("Spremi") } },
+        confirmButton = {
+            TextButton(onClick = {
+                val dt = parseDateTime(date, time)
+                if (dt == null) error = "Datum ili vrijeme nisu ispravni." else onSave(note, dt)
+            }) { Text("Spremi") }
+        },
         dismissButton = {
             Row {
                 TextButton(onClick = { if (confirmDelete) onDelete() else confirmDelete = true }) { Text("Obriši") }
@@ -100,3 +111,7 @@ fun EditReadingDialog(reading: Reading, onDismiss: () -> Unit, onSaveNote: (Stri
         },
     )
 }
+
+fun parseDateTime(date: String, time: String): LocalDateTime? = runCatching {
+    LocalDateTime.of(LocalDate.parse(date.trim().let { if (it.endsWith('.')) it else "$it." }, DATE_FMT), LocalTime.parse(time.trim(), TIME_FMT))
+}.getOrNull()

@@ -9,8 +9,8 @@ Cilj: zamijeniti postojeći Google Sheets dnevnik ("Tlak") i ponuditi ga svima p
 
 ## Status
 - **Android (2026-12-11):** MVP – unos/uređivanje/brisanje mjerenja, automatsko doba dana, procjena tlaka (ESC/ESH ili AHA), mjesečni pregled, postavke.
-- **Windows (2026-12-27):** preuzimanje mjerenja s tlakomjera Microlife BP A6 PC preko USB-a, ručni unos, popis, mjesečni pregled s grafom, izvoz CSV. Čeka prvo testiranje s pravim tlakomjerom.
-- Sljedeće: provjera s tlakomjerom (oba korisnika), podsjetnici, PDF izvještaj, Play trgovina. Vidi [docs/ROADMAP.md](docs/ROADMAP.md).
+- **Windows v1.1 (2026-12-27):** preuzimanje s tlakomjera Microlife BP A6 PC (provjereno s pravim uređajem), postavljanje sata tlakomjera, ispravak krive godine, ručni unos i uređivanje, popis, mjesečni pregled s grafom, izvoz CSV, automatska sinkronizacija s Google Sheetsom ([upute](tools/google-sheets/README.md)).
+- Sljedeće: dekodirati AFIB/MAM polja iz sirovih podataka, oba korisnika tlakomjera, PDF izvještaj, Play trgovina. Vidi [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Windows program
 1. Otvori [Releases → test-build](https://github.com/filiprozic-dev/Tlakopis/releases/tag/test-build) i skini `Tlakopis-setup.msi`.

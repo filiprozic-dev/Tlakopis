@@ -34,6 +34,21 @@ class Storage(file: File = defaultFile()) {
                 """.trimIndent(),
             )
             it.executeUpdate("CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            // Zapisi s tlakomjera koje je korisnik obrisao – da se ne vrate kod sljedećeg preuzimanja.
+            it.executeUpdate("CREATE TABLE IF NOT EXISTS deleted_raw (raw TEXT PRIMARY KEY)")
+            it.executeUpdate("CREATE TABLE IF NOT EXISTS year_fix (from_year INTEGER PRIMARY KEY, to_year INTEGER NOT NULL)")
+        }
+        migrate()
+    }
+
+    /** Dodaje stupce koji su uvedeni nakon prve verzije. */
+    private fun migrate() {
+        val columns = conn.createStatement().use { st ->
+            st.executeQuery("PRAGMA table_info(reading)").use { rs -> buildSet { while (rs.next()) add(rs.getString("name")) } }
+        }
+        conn.createStatement().use {
+            if ("raw" !in columns) it.executeUpdate("ALTER TABLE reading ADD COLUMN raw TEXT")
+            it.executeUpdate("CREATE INDEX IF NOT EXISTS reading_raw ON reading(raw)")
         }
     }
 
@@ -59,15 +74,20 @@ class Storage(file: File = defaultFile()) {
         }
     }
 
-    /** Sprema mjerenja; ona koja već postoje (isto vrijeme i vrijednosti) preskače. Vraća broj novih. */
-    fun insertAll(readings: List<Reading>, source: String, deviceUser: String? = null): Int {
+    /**
+     * Sprema mjerenja i vraća broj novih. Preskače ono što je već preneseno: isto vrijeme i vrijednosti, isti sirovi
+     * zapis s tlakomjera (i ako je korisnik mjerenju u međuvremenu promijenio datum) ili zapis koji je korisnik obrisao.
+     */
+    fun insertAll(readings: List<Reading>, source: String, deviceUser: String? = null, raws: List<String?> = emptyList()): Int {
         conn.autoCommit = false
         try {
             var added = 0
             conn.prepareStatement(
-                "INSERT OR IGNORE INTO reading (measured_at, systolic, diastolic, pulse, period, note, source, device_user) VALUES (?,?,?,?,?,?,?,?)",
+                "INSERT OR IGNORE INTO reading (measured_at, systolic, diastolic, pulse, period, note, source, device_user, raw) VALUES (?,?,?,?,?,?,?,?,?)",
             ).use { st ->
-                for (r in readings) {
+                for ((i, r) in readings.withIndex()) {
+                    val raw = raws.getOrNull(i)
+                    if (raw != null && alreadyImported(raw)) continue
                     st.setString(1, r.measuredAt.withSecond(0).withNano(0).toString())
                     st.setInt(2, r.systolic)
                     st.setInt(3, r.diastolic)
@@ -76,6 +96,7 @@ class Storage(file: File = defaultFile()) {
                     st.setString(6, r.note)
                     st.setString(7, source)
                     st.setString(8, deviceUser)
+                    st.setString(9, raws.getOrNull(i))
                     added += st.executeUpdate()
                 }
             }
@@ -89,15 +110,69 @@ class Storage(file: File = defaultFile()) {
         }
     }
 
+    /** Pravila ispravka godine za tlakomjer s krivo podešenim satom (npr. 2049 → 2026). */
+    fun yearFixes(): Map<Int, Int> = conn.prepareStatement("SELECT from_year, to_year FROM year_fix").use { st ->
+        st.executeQuery().use { rs -> buildMap { while (rs.next()) put(rs.getInt(1), rs.getInt(2)) } }
+    }
+
+    /**
+     * Sprema pravilo i ispravlja postojeća mjerenja iz godine [from]. Ako ispravljeno mjerenje već postoji,
+     * stari zapis se briše. Vraća broj ispravljenih mjerenja.
+     */
+    fun addYearFix(from: Int, to: Int): Int {
+        require(from != to)
+        conn.autoCommit = false
+        try {
+            conn.prepareStatement("INSERT INTO year_fix(from_year, to_year) VALUES(?, ?) ON CONFLICT(from_year) DO UPDATE SET to_year = excluded.to_year").use {
+                it.setInt(1, from); it.setInt(2, to); it.executeUpdate()
+            }
+            val rows = conn.prepareStatement("SELECT id, measured_at FROM reading WHERE measured_at LIKE ?").use { st ->
+                st.setString(1, "%04d-%%".format(from))
+                st.executeQuery().use { rs -> buildList { while (rs.next()) add(rs.getLong(1) to LocalDateTime.parse(rs.getString(2))) } }
+            }
+            var fixed = 0
+            for ((id, dt) in rows) {
+                val updated = conn.prepareStatement("UPDATE OR IGNORE reading SET measured_at = ? WHERE id = ?").use {
+                    it.setString(1, applyYearFix(dt, mapOf(from to to)).toString()); it.setLong(2, id); it.executeUpdate()
+                }
+                if (updated == 0) delete(id) // isto mjerenje već postoji s ispravnom godinom
+                fixed++
+            }
+            conn.commit()
+            return fixed
+        } catch (e: Exception) {
+            conn.rollback()
+            throw e
+        } finally {
+            conn.autoCommit = true
+        }
+    }
+
+    fun updateDateTime(id: Long, dt: LocalDateTime, period: hr.tlakopis.core.DayPeriod): Boolean =
+        conn.prepareStatement("UPDATE OR IGNORE reading SET measured_at = ?, period = ? WHERE id = ?").use {
+            it.setString(1, dt.withSecond(0).withNano(0).toString())
+            it.setString(2, period.name)
+            it.setLong(3, id)
+            it.executeUpdate() == 1
+        }
+
     fun updateNote(id: Long, note: String?) = conn.prepareStatement("UPDATE reading SET note = ? WHERE id = ?").use {
         it.setString(1, note?.trim()?.ifEmpty { null })
         it.setLong(2, id)
         it.executeUpdate()
     }
 
-    fun delete(id: Long) = conn.prepareStatement("DELETE FROM reading WHERE id = ?").use {
-        it.setLong(1, id)
-        it.executeUpdate()
+    private fun alreadyImported(raw: String): Boolean =
+        conn.prepareStatement("SELECT 1 FROM reading WHERE raw = ? UNION SELECT 1 FROM deleted_raw WHERE raw = ?").use {
+            it.setString(1, raw); it.setString(2, raw)
+            it.executeQuery().use { rs -> rs.next() }
+        }
+
+    fun delete(id: Long) {
+        conn.prepareStatement("INSERT OR IGNORE INTO deleted_raw(raw) SELECT raw FROM reading WHERE id = ? AND raw IS NOT NULL").use {
+            it.setLong(1, id); it.executeUpdate()
+        }
+        conn.prepareStatement("DELETE FROM reading WHERE id = ?").use { it.setLong(1, id); it.executeUpdate() }
     }
 
     var guideline: Guideline
@@ -105,6 +180,16 @@ class Storage(file: File = defaultFile()) {
         set(v) { put("guideline", v.name) }
 
     val boundaries: PeriodBoundaries get() = PeriodBoundaries()
+
+    /** Datoteka u koju se mjerenja automatski izvoze (npr. u Google Drive mapi) ili null. */
+    var syncFile: File?
+        get() = get("sync_file")?.takeIf { it.isNotBlank() }?.let(::File)
+        set(v) { put("sync_file", v?.absolutePath ?: "") }
+
+    /** Postavlja li se sat tlakomjera automatski kod svakog preuzimanja. */
+    var autoSetClock: Boolean
+        get() = get("auto_set_clock") == "1"
+        set(v) { put("auto_set_clock", if (v) "1" else "0") }
 
     private fun get(key: String): String? = conn.prepareStatement("SELECT value FROM setting WHERE key = ?").use {
         it.setString(1, key)
@@ -126,3 +211,6 @@ class Storage(file: File = defaultFile()) {
         }
     }
 }
+
+/** Primjenjuje pravila ispravka godine; 29.2. u godini koja nije prijestupna postaje 28.2. */
+fun applyYearFix(dt: LocalDateTime, fixes: Map<Int, Int>): LocalDateTime = fixes[dt.year]?.let { dt.withYear(it) } ?: dt

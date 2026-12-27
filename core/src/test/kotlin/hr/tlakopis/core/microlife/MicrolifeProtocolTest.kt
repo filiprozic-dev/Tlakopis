@@ -34,8 +34,28 @@ class MicrolifeProtocolTest {
                 DeviceReading(LocalDateTime.of(2026, 1, 10, 12, 30), 128, 84, 66),
                 DeviceReading(LocalDateTime.of(2026, 1, 11, 18, 5), 141, 92, 72),
             ),
-            d.readings,
+            d.readings.map { it.copy(raw = "") },
         )
+    }
+
+    @Test fun rawRecordKept() {
+        val d = MicrolifeProtocol.parseCycles(body.toByteArray())
+        assertEquals(32, d.readings[0].raw.length)
+        assertEquals("000000", d.readings[0].flags)
+    }
+
+    @Test fun info() {
+        val idHex = "FILIP".map { "%02X".format(it.code) }.joinToString("").padEnd(22, '9')
+        val i = MicrolifeProtocol.parseInfo("$idHex,05.00\r\n".toByteArray())
+        assertEquals(DeviceInfo("FILIP", "05.00"), i)
+    }
+
+    @Test fun dateTimeArgumentMatchesReference() {
+        // Referenca izračunata Python kodom iz joergmlpts/bpm_usb.py za 27.12.2026. 20:35:09
+        val a = String(MicrolifeProtocol.dateTimeArgument(LocalDateTime.of(2026, 12, 27, 20, 35, 9)))
+        assertEquals("12272026203509" + "0".repeat(66), a.dropLast(2))
+        val sum = a.dropLast(2).sumOf { it.code } % 256
+        assertEquals("%02x".format(sum), a.takeLast(2))
     }
 
     @Test fun invalidDateSkipped() = assertNull(MicrolifeProtocol.parseRecord(record("9999999999", 120, 80, 60)))
@@ -71,6 +91,22 @@ class MicrolifeProtocolTest {
         val d = MicrolifeClient(dev).download()
         assertEquals(2, d.readings.size)
         assertEquals(3, dev.written.size)
+    }
+
+    @Test fun setDateTimeSendsAckedArgument() {
+        val dev = object : HidTransport {
+            val written = mutableListOf<ByteArray>()
+            private val queue = ArrayDeque<ByteArray>()
+            override fun write(report: ByteArray) {
+                written += report
+                if (written.size == 1) queue += byteArrayOf(1, 0x06, 0, 0, 0, 0, 0, 0)
+            }
+            override fun read(timeoutMs: Int): ByteArray? = queue.removeFirstOrNull()
+        }
+        MicrolifeClient(dev).setDateTime(LocalDateTime.of(2026, 12, 27, 20, 35, 9))
+        val sent = MicrolifeProtocol.unframe(dev.written.drop(1))
+        assertEquals(String(MicrolifeProtocol.dateTimeArgument(LocalDateTime.of(2026, 12, 27, 20, 35, 9))), String(sent))
+        assertEquals(1 + 12, dev.written.size) // naredba + 82 znaka u komadima po 7
     }
 
     @Test fun clientGivesUp() {

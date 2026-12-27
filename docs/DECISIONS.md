@@ -47,3 +47,11 @@ Format: `## D-xxx – naslov` · datum · status (prijedlog / prihvaćeno / odba
 - **D-027 – Izvoz CSV** u formatu za hrvatski Excel: točka-zarez, UTF-8 s BOM-om.
 - **D-028 – Instalacija:** GitHub Actions (windows-latest) gradi `Tlakopis-setup.msi` (s ugrađenom Javom, instalacija po korisniku) i objavljuje ga u release `test-build` uz APK.
 - **Otvoreno:** BP A6 PC ima 2 korisnika; nije provjereno vraća li protokol mjerenja oba korisnika.
+
+## Odluke 2026-12-27 (Windows v1.1)
+- **D-029 – Postavljanje sata tlakomjera** (CMD 0x27, kao u joergmlpts/bpm_usb.py): gumb + opcija "kod svakog preuzimanja". Jedina naredba koja mijenja uređaj; samo na zahtjev korisnika.
+- **D-030 – Cijeli zapis s tlakomjera** (32 znaka) sprema se u stupac `raw`. Polja 10–15 i 24–31 još nisu dekodirana (vjerojatno AFIB/IHB/MAM). Postavke → "Spremi sirove podatke" daje dump za analizu.
+- **D-031 – Bez ponovnog prijenosa:** zapis s tlakomjera se ne uvozi ponovno ako postoji isti `raw`, isto vrijeme+vrijednosti, ili ga je korisnik obrisao (tablica `deleted_raw`).
+- **D-032 – Ispravak godine:** tlakomjer je imao krivo podešen sat (godina 2049). Pravilo `year_fix` (npr. 2049 → 2026) ispravlja postojeća mjerenja i primjenjuje se na svako sljedeće preuzimanje. Popis prikazuje upozorenje za mjerenja s godinom u budućnosti. Datum pojedinog mjerenja može se ručno urediti.
+- **D-033 – Sinkronizacija s Google Sheetsom (jednosmjerno, program → Sheet):** program kod pokretanja i nakon svake promjene zapisuje `tlakopis-sync.csv` (zarez, ISO datum) u odabranu datoteku u Drive mapi; Apps Script `tools/google-sheets/TlakopisSync.gs` je učitava (ručno ili svaki sat). Zadano piše u list "Arhiva" u starom formatu (Noć+Jutro → "Jutro", Popodne+Večer → "Podne") da formule u "Pregled" rade dalje.
+- **D-034 – Popis mjerenja** u stilu tlakomjera: zasebni stupci SYS, DIA, Puls; svako mjerenje je zaseban red.

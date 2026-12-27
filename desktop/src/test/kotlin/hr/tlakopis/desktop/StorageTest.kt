@@ -33,4 +33,33 @@ class StorageTest {
         assertEquals("10.01.2026.;07:30;Jutro;128;84;66;Normalan;\"nakon kave; umoran\"", lines[1])
         assertTrue(csv.startsWith("\uFEFF"))
     }
+
+    @Test fun yearFixCorrectsExistingAndFutureImports() {
+        val s = Storage(tmp())
+        val wrong = r.copy(measuredAt = LocalDateTime.of(2049, 12, 24, 19, 12))
+        s.insertAll(listOf(wrong), "microlife", raws = listOf("RAW-A"))
+        assertEquals(1, s.addYearFix(2049, 2026))
+        assertEquals(LocalDateTime.of(2026, 12, 24, 19, 12), s.all().single().measuredAt)
+        // Isti zapis ponovno s tlakomjera: ne smije se dodati, ni s krivom ni s ispravljenom godinom
+        assertEquals(0, s.insertAll(listOf(applyYearFix(wrong.measuredAt, s.yearFixes()).let { wrong.copy(measuredAt = it) }), "microlife", raws = listOf("RAW-A")))
+        assertEquals(1, s.all().size)
+    }
+
+    @Test fun editedOrDeletedDeviceReadingsNotReimported() {
+        val s = Storage(tmp())
+        s.insertAll(listOf(r, r.copy(systolic = 150)), "microlife", raws = listOf("RAW-1", "RAW-2"))
+        val first = s.all().first { it.systolic == 128 }
+        s.updateDateTime(first.id, first.measuredAt.plusDays(1), first.period)
+        s.delete(s.all().first { it.systolic == 150 }.id)
+        assertEquals(0, s.insertAll(listOf(r, r.copy(systolic = 150)), "microlife", raws = listOf("RAW-1", "RAW-2")))
+        assertEquals(1, s.all().size)
+    }
+
+    @Test fun leapDayYearFix() =
+        assertEquals(LocalDateTime.of(2027, 2, 28, 8, 0), applyYearFix(LocalDateTime.of(2048, 2, 29, 8, 0), mapOf(2048 to 2027)))
+
+    @Test fun sheetSyncCsv() {
+        val csv = SheetSync.toCsv(listOf(r.copy(note = "a, b")))
+        assertEquals(SheetSync.HEADER + "\n2026-01-10,07:30,Jutro,128,84,66,\"a, b\"\n", csv)
+    }
 }

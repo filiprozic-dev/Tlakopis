@@ -16,7 +16,7 @@ import java.time.LocalDateTime
 private class Hid4JavaTransport(private val device: HidDevice) : HidTransport {
     override fun write(report: ByteArray) {
         val written = device.write(report, report.size, 0x00.toByte())
-        if (written < 0) throw MicrolifeException("Slanje na tlakomjer nije uspjelo: ${device.lastErrorMessage}")
+        if (written < 0) throw MicrolifeException(tr("Slanje na tlakomjer nije uspjelo", "Sending to the monitor failed") + ": ${device.lastErrorMessage}")
     }
 
     override fun read(timeoutMs: Int): ByteArray? {
@@ -62,10 +62,10 @@ object DeviceImport {
         try {
             val device = services.getHidDevice(MicrolifeProtocol.VENDOR_ID, MicrolifeProtocol.PRODUCT_ID, null)
                 ?: throw MicrolifeException(
-                    "Tlakomjer nije pronađen. Spoji ga USB kabelom na računalo i pokušaj ponovno.",
+                    tr("Tlakomjer nije pronađen. Spoji ga USB kabelom na računalo i pokušaj ponovno.", "Monitor not found. Connect it to the computer with a USB cable and try again."),
                 )
             if (!device.isOpen && !device.open()) {
-                throw MicrolifeException("Tlakomjer se ne može otvoriti: ${device.lastErrorMessage ?: "nepoznata greška"}. Je li stari Microlife program otvoren?")
+                throw MicrolifeException(tr("Tlakomjer se ne može otvoriti", "Cannot open the monitor") + ": ${device.lastErrorMessage ?: tr("nepoznata greška", "unknown error")}. " + tr("Je li stari Microlife program otvoren?", "Is the old Microlife software running?"))
             }
             try {
                 return block(MicrolifeClient(Hid4JavaTransport(device)))

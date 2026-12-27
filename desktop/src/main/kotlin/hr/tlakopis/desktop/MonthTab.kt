@@ -32,11 +32,8 @@ import hr.tlakopis.core.DaySummary
 import hr.tlakopis.core.Statistics
 import java.time.YearMonth
 import java.time.format.TextStyle as DateTextStyle
-import java.util.Locale
 
-private val HR = Locale.forLanguageTag("hr-HR")
-
-fun YearMonth.label(): String = "${month.getDisplayName(DateTextStyle.FULL_STANDALONE, HR).replaceFirstChar { it.uppercase() }} $year."
+fun YearMonth.label(): String = "${month.getDisplayName(DateTextStyle.FULL_STANDALONE, I18n.lang.locale).replaceFirstChar { it.uppercase() }} $year" + tr(".", "")
 
 @Composable
 fun MonthPage(state: AppState) {
@@ -55,34 +52,34 @@ fun MonthPage(state: AppState) {
         }
         val overall = sum.overall
         if (overall == null) {
-            AppCard(Modifier.fillMaxWidth()) { Text("Nema mjerenja u ovom mjesecu.", style = MaterialTheme.typography.bodyLarge, color = Muted) }
+            AppCard(Modifier.fillMaxWidth()) { Text(tr("Nema mjerenja u ovom mjesecu.", "No readings this month."), style = MaterialTheme.typography.bodyLarge, color = Muted) }
             return@Column
         }
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             AppCard(Modifier.weight(1f).height(190.dp)) {
-                SectionLabel("Prosjek mjeseca")
+                SectionLabel(tr("Prosjek mjeseca", "Monthly average"))
                 Spacer(Modifier.height(10.dp))
                 Text("${overall.systolic}/${overall.diastolic}", style = MaterialTheme.typography.displayMedium)
-                Text("mmHg" + (overall.pulse?.let { " · puls $it" } ?: ""), color = Muted)
+                Text("mmHg" + (overall.pulse?.let { " · " + tr("puls", "pulse") + " $it" } ?: ""), color = Muted)
                 Spacer(Modifier.weight(1f))
                 StatusChip(Classifier.classify(overall.systolic, overall.diastolic, state.guideline))
             }
             AppCard(Modifier.weight(1f).height(190.dp)) {
-                SectionLabel("Raspon")
+                SectionLabel(tr("Raspon", "Range"))
                 Spacer(Modifier.height(10.dp))
-                sum.max?.let { Stat("Najviši", "${it.systolic}/${it.diastolic}", it.measuredAt.format(DATE_FMT)) }
+                sum.max?.let { Stat(tr("Najviši", "Highest"), "${it.systolic}/${it.diastolic}", it.measuredAt.format(DATE_FMT)) }
                 Spacer(Modifier.height(8.dp))
-                sum.min?.let { Stat("Najniži", "${it.systolic}/${it.diastolic}", it.measuredAt.format(DATE_FMT)) }
+                sum.min?.let { Stat(tr("Najniži", "Lowest"), "${it.systolic}/${it.diastolic}", it.measuredAt.format(DATE_FMT)) }
                 Spacer(Modifier.weight(1f))
-                Text("${overall.count} mjerenja u ${sum.days.size} dana", style = MaterialTheme.typography.bodySmall, color = Muted)
+                Text(tr("${overall.count} mjerenja u ${sum.days.size} dana", "${overall.count} readings on ${sum.days.size} days"), style = MaterialTheme.typography.bodySmall, color = Muted)
             }
             AppCard(Modifier.weight(1f).height(190.dp)) {
-                SectionLabel("Po dobu dana")
+                SectionLabel(tr("Po dobu dana", "By time of day"))
                 Spacer(Modifier.height(10.dp))
                 DayPeriod.entries.forEach { p ->
                     val a = sum.byPeriod[p]
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                        Text(p.labelHr, color = Muted, modifier = Modifier.width(90.dp))
+                        Text(p.label, color = Muted, modifier = Modifier.width(90.dp))
                         Text(a?.let { "${it.systolic}/${it.diastolic}" } ?: "–", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Text(a?.let { "${it.count}×" } ?: "", color = Muted)
                     }
@@ -91,7 +88,7 @@ fun MonthPage(state: AppState) {
         }
         AppCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Dnevni prosjek", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Dnevni prosjek", "Daily average"), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.weight(1f))
                 ChartLegend()
             }
@@ -99,7 +96,7 @@ fun MonthPage(state: AppState) {
             TrendChart(sum.days, month.atDay(1), month.atEndOfMonth(), Modifier.fillMaxWidth().height(280.dp))
         }
         AppCard(Modifier.fillMaxWidth(), padding = 0.dp) {
-            Text("Po danima", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(20.dp))
+            Text(tr("Po danima", "By day"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(20.dp))
             HorizontalDivider(color = Line)
             sum.days.reversed().forEach { d ->
                 DayRow(d, state)
@@ -124,7 +121,7 @@ private fun DayRow(d: DaySummary, state: AppState) {
         Text(d.overall.fmt(), Modifier.width(140.dp), fontWeight = FontWeight.Bold)
         Box(Modifier.width(230.dp)) { StatusChip(cat) }
         Text(
-            DayPeriod.entries.mapNotNull { p -> d.byPeriod[p]?.let { "${p.labelHr} ${it.systolic}/${it.diastolic}" } }.joinToString("   ·   "),
+            DayPeriod.entries.mapNotNull { p -> d.byPeriod[p]?.let { "${p.label} ${it.systolic}/${it.diastolic}" } }.joinToString("   ·   "),
             color = Muted,
             modifier = Modifier.weight(1f),
         )

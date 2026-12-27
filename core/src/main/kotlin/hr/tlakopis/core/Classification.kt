@@ -7,24 +7,24 @@ enum class Guideline { ESC_ESH, AHA }
 enum class Severity { NORMAL, ELEVATED, STAGE_1, STAGE_2, SEVERE }
 
 /**
- * Kategorija krvnog tlaka. [labelHr] je naziv za prikaz (hrvatski),
+ * Kategorija krvnog tlaka. [labelHr] / [labelEn] su nazivi za prikaz,
  * [severity] određuje boju.
  */
-enum class BpCategory(val guideline: Guideline, val labelHr: String, val severity: Severity) {
+enum class BpCategory(val guideline: Guideline, val labelHr: String, val severity: Severity, val labelEn: String) {
     // ESC/ESH 2018
-    ESC_OPTIMAL(Guideline.ESC_ESH, "Optimalan", Severity.NORMAL),
-    ESC_NORMAL(Guideline.ESC_ESH, "Normalan", Severity.NORMAL),
-    ESC_HIGH_NORMAL(Guideline.ESC_ESH, "Visoko-normalan", Severity.ELEVATED),
-    ESC_GRADE_1(Guideline.ESC_ESH, "Hipertenzija 1. stupnja", Severity.STAGE_1),
-    ESC_GRADE_2(Guideline.ESC_ESH, "Hipertenzija 2. stupnja", Severity.STAGE_2),
-    ESC_GRADE_3(Guideline.ESC_ESH, "Hipertenzija 3. stupnja", Severity.SEVERE),
+    ESC_OPTIMAL(Guideline.ESC_ESH, "Optimalan", Severity.NORMAL, "Optimal"),
+    ESC_NORMAL(Guideline.ESC_ESH, "Normalan", Severity.NORMAL, "Normal"),
+    ESC_HIGH_NORMAL(Guideline.ESC_ESH, "Visoko-normalan", Severity.ELEVATED, "High normal"),
+    ESC_GRADE_1(Guideline.ESC_ESH, "Hipertenzija 1. stupnja", Severity.STAGE_1, "Grade 1 hypertension"),
+    ESC_GRADE_2(Guideline.ESC_ESH, "Hipertenzija 2. stupnja", Severity.STAGE_2, "Grade 2 hypertension"),
+    ESC_GRADE_3(Guideline.ESC_ESH, "Hipertenzija 3. stupnja", Severity.SEVERE, "Grade 3 hypertension"),
 
     // AHA/ACC 2017 (isto kao u izvornom Google Sheetsu)
-    AHA_NORMAL(Guideline.AHA, "Normalan", Severity.NORMAL),
-    AHA_ELEVATED(Guideline.AHA, "Povišen", Severity.ELEVATED),
-    AHA_STAGE_1(Guideline.AHA, "Visoki tlak (1. st.)", Severity.STAGE_1),
-    AHA_STAGE_2(Guideline.AHA, "Visoki tlak (2. st.)", Severity.STAGE_2),
-    AHA_CRISIS(Guideline.AHA, "Hipertenzivna kriza", Severity.SEVERE),
+    AHA_NORMAL(Guideline.AHA, "Normalan", Severity.NORMAL, "Normal"),
+    AHA_ELEVATED(Guideline.AHA, "Povišen", Severity.ELEVATED, "Elevated"),
+    AHA_STAGE_1(Guideline.AHA, "Visoki tlak (1. st.)", Severity.STAGE_1, "Stage 1 hypertension"),
+    AHA_STAGE_2(Guideline.AHA, "Visoki tlak (2. st.)", Severity.STAGE_2, "Stage 2 hypertension"),
+    AHA_CRISIS(Guideline.AHA, "Hipertenzivna kriza", Severity.SEVERE, "Hypertensive crisis"),
 }
 
 object Classifier {

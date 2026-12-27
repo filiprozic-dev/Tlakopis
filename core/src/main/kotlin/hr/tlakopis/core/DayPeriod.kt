@@ -2,11 +2,11 @@ package hr.tlakopis.core
 
 import java.time.LocalTime
 
-enum class DayPeriod(val labelHr: String) {
-    NIGHT("Noć"),
-    MORNING("Jutro"),
-    AFTERNOON("Popodne"),
-    EVENING("Večer"),
+enum class DayPeriod(val labelHr: String, val labelEn: String) {
+    NIGHT("Noć", "Night"),
+    MORNING("Jutro", "Morning"),
+    AFTERNOON("Popodne", "Afternoon"),
+    EVENING("Večer", "Evening"),
 }
 
 /**

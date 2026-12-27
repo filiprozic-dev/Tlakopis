@@ -42,10 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import hr.tlakopis.core.Classifier
 import hr.tlakopis.core.Reading
-import java.time.format.DateTimeFormatter
 
-val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy.")
-val TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 private object Col {
     val date = 130.dp
@@ -69,7 +66,7 @@ fun ReadingsPage(state: AppState, actions: AppActions) {
                         }
                     }
                     if (state.readings.isEmpty()) {
-                        item { Text("Još nema mjerenja.", color = Muted, modifier = Modifier.padding(24.dp)) }
+                        item { Text(tr("Još nema mjerenja.", "No readings yet."), color = Muted, modifier = Modifier.padding(24.dp)) }
                     }
                     items(state.readings, key = { it.id }) { r -> ReadingRow(r, state, actions.edit) }
                 }
@@ -85,9 +82,9 @@ fun ReadingsTableHeader() {
         Modifier.fillMaxWidth().background(Color(0xFFF7FAFB)).padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Header("Datum", Col.date); Header("Vrijeme", Col.time)
-        Header("SYS", Col.value); Header("DIA", Col.value); Header("Puls", Col.value)
-        Header("Doba dana", Col.period); Header("Status", Col.status); Header("Napomena", null)
+        Header(tr("Datum", "Date"), Col.date); Header(tr("Vrijeme", "Time"), Col.time)
+        Header("SYS", Col.value); Header("DIA", Col.value); Header(tr("Puls", "Pulse"), Col.value)
+        Header(tr("Doba dana", "Time of day"), Col.period); Header("Status", Col.status); Header(tr("Napomena", "Note"), null)
     }
     HorizontalDivider(color = Line)
 }
@@ -112,7 +109,7 @@ fun ReadingRow(r: Reading, state: AppState, onEdit: (Reading) -> Unit) {
         Text("${r.systolic}", Modifier.width(Col.value), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text("${r.diastolic}", Modifier.width(Col.value), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text(r.pulse?.toString() ?: "–", Modifier.width(Col.value), style = MaterialTheme.typography.bodyLarge)
-        Text(r.period.labelHr, Modifier.width(Col.period), style = MaterialTheme.typography.bodyLarge, color = Muted)
+        Text(r.period.label, Modifier.width(Col.period), style = MaterialTheme.typography.bodyLarge, color = Muted)
         Box(Modifier.width(Col.status)) { StatusChip(cat) }
         Text(r.note ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), color = Muted)
         if (hovered) AppIcon("pencil", Modifier.size(16.dp))
@@ -139,15 +136,15 @@ fun YearFixBanner(year: Int, count: Int, onFix: (Int, Int) -> Unit) {
     ) {
         AppIcon("clock", Modifier.size(22.dp), tint = Color(0xFF8A5A00))
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-            Text("$count mjerenja ima godinu $year", style = MaterialTheme.typography.titleSmall, color = Color(0xFF5C3D00))
-            Text("Sat tlakomjera vjerojatno je bio krivo podešen. Ispravak vrijedi i za sljedeća preuzimanja.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF5C3D00))
+            Text(tr("$count mjerenja ima godinu $year", "$count readings have the year $year"), style = MaterialTheme.typography.titleSmall, color = Color(0xFF5C3D00))
+            Text(tr("Sat tlakomjera vjerojatno je bio krivo podešen. Ispravak vrijedi i za sljedeća preuzimanja.", "The monitor clock was probably set wrong. The correction also applies to future downloads."), style = MaterialTheme.typography.bodySmall, color = Color(0xFF5C3D00))
         }
-        Text("Ispravi u", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5C3D00))
+        Text(tr("Ispravi u", "Change to"), style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5C3D00))
         OutlinedTextField(target, { target = it.filter(Char::isDigit).take(4) }, singleLine = true, modifier = Modifier.width(96.dp))
         Button(
             onClick = { target.toIntOrNull()?.takeIf { it in 2000..2100 && it != year }?.let { onFix(year, it) } },
             colors = ButtonDefaults.buttonColors(containerColor = BrandTeal),
-        ) { Text("Ispravi") }
+        ) { Text(tr("Ispravi", "Fix")) }
         Spacer(Modifier.width(0.dp))
     }
 }

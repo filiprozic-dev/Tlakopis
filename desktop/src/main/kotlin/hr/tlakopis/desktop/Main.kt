@@ -71,7 +71,15 @@ class AppState(val storage: Storage) {
         private set
     var busy by mutableStateOf(false)
 
-    init { sync() }
+    init {
+        storage.language?.let { I18n.lang = it }
+        sync()
+    }
+
+    fun changeLanguage(l: Lang) {
+        storage.language = l
+        I18n.lang = l
+    }
 
     /** Ponovno učitava mjerenja i, ako je zadana datoteka za sinkronizaciju, osvježava je. */
     fun reload() {
@@ -82,7 +90,7 @@ class AppState(val storage: Storage) {
     fun sync() {
         val f = syncFile ?: return
         lastSync = runCatching { SheetSync.write(f, readings) }
-            .fold({ "Zadnji izvoz u ${java.time.LocalTime.now().format(TIME_FMT)} · ${readings.size} mjerenja" }, { "Izvoz nije uspio: ${it.message}" })
+            .fold({ tr("Zadnji izvoz u", "Last export at") + " ${java.time.LocalTime.now().format(TIME_FMT)} · ${readings.size} " + tr("mjerenja", "readings") }, { tr("Izvoz nije uspio", "Export failed") + ": ${it.message}" })
     }
 
     fun changeSyncFile(f: File?) {
@@ -114,11 +122,15 @@ class AppState(val storage: Storage) {
     }
 }
 
-enum class Page(val label: String, val icon: String, val subtitle: String) {
-    DASHBOARD("Pregled", "layout-dashboard", "Zadnje mjerenje i trend"),
-    READINGS("Mjerenja", "list", "Sva mjerenja, od najnovijeg"),
-    MONTH("Mjesečno", "calendar-days", "Prosjeci i graf po mjesecima"),
-    SETTINGS("Postavke", "settings", "Tlakomjer, sinkronizacija i smjernice"),
+enum class Page(private val hr: String, private val en: String, val icon: String, private val subHr: String, private val subEn: String) {
+    DASHBOARD("Pregled", "Overview", "layout-dashboard", "Zadnje mjerenje i trend", "Latest reading and trend"),
+    READINGS("Mjerenja", "Readings", "list", "Sva mjerenja, od najnovijeg", "All readings, newest first"),
+    MONTH("Mjesečno", "Monthly", "calendar-days", "Prosjeci i graf po mjesecima", "Averages and chart by month"),
+    SETTINGS("Postavke", "Settings", "settings", "Tlakomjer, sinkronizacija i smjernice", "Monitor, sync and guidelines"),
+    ;
+
+    val label get() = tr(hr, en)
+    val subtitle get() = tr(subHr, subEn)
 }
 
 fun main() = application {
@@ -163,7 +175,7 @@ fun App(state: AppState, frame: Frame) {
             try {
                 message(withContext(Dispatchers.IO) { work() })
             } catch (e: Throwable) {
-                message(e.message ?: "Greška: ${e::class.simpleName}")
+                message(e.message ?: tr("Greška", "Error") + ": ${e::class.simpleName}")
             } finally {
                 state.busy = false
             }
@@ -182,37 +194,37 @@ fun App(state: AppState, frame: Frame) {
                 )
                 state.reload()
                 state.markDownloaded()
-                "Na tlakomjeru ${d.readings.size} mjerenja" +
-                    (if (d.userId.isNotEmpty()) " (korisnik ${d.userId})" else "") +
-                    ". Novih: $added." + (if (state.autoSetClock) " Sat tlakomjera postavljen." else "")
+                tr("Na tlakomjeru", "On the monitor:") + " ${d.readings.size} " + tr("mjerenja", "readings") +
+                    (if (d.userId.isNotEmpty()) " (" + tr("korisnik", "user") + " ${d.userId})" else "") +
+                    ". " + tr("Novih", "New") + ": $added." + (if (state.autoSetClock) " " + tr("Sat tlakomjera postavljen.", "Monitor clock set.") else "")
             }
         },
         setClock = {
             deviceTask {
                 val t = DeviceImport.setClock()
-                "Sat tlakomjera postavljen na ${t.format(DATE_FMT)} ${t.format(TIME_FMT)}. Provjeri na zaslonu tlakomjera."
+                tr("Sat tlakomjera postavljen na", "Monitor clock set to") + " ${t.format(DATE_FMT)} ${t.format(TIME_FMT)}. " + tr("Provjeri na zaslonu tlakomjera.", "Check the monitor display.")
             }
         },
         add = { showAdd = true },
         exportCsv = {
-            val dialog = FileDialog(frame, "Izvezi mjerenja", FileDialog.SAVE).apply {
+            val dialog = FileDialog(frame, tr("Izvezi mjerenja", "Export readings"), FileDialog.SAVE).apply {
                 file = "tlakopis-${LocalDate.now()}.csv"
                 isVisible = true
             }
             dialog.file?.let { name ->
                 val file = File(dialog.directory, if (name.endsWith(".csv", true)) name else "$name.csv")
-                runCatching { CsvExport.write(file, state.readings, state.guideline) }
-                    .onSuccess { message("Spremljeno: ${file.absolutePath}") }
-                    .onFailure { message("Izvoz nije uspio: ${it.message}") }
+                runCatching { CsvExport.write(file, state.readings, state.guideline, I18n.lang) }
+                    .onSuccess { message(tr("Spremljeno", "Saved") + ": ${file.absolutePath}") }
+                    .onFailure { message(tr("Izvoz nije uspio", "Export failed") + ": ${it.message}") }
             }
         },
         edit = { editing = it },
         fixYear = { from, to ->
             val n = state.fixYear(from, to)
-            message("Ispravljeno $n mjerenja: $from → $to. Ispravak vrijedi i za sljedeća preuzimanja.")
+            message(tr("Ispravljeno $n mjerenja: $from → $to. Ispravak vrijedi i za sljedeća preuzimanja.", "Corrected $n readings: $from → $to. The correction also applies to future downloads."))
         },
         chooseSyncFile = {
-            val dialog = FileDialog(frame, "Datoteka za Google Sheets (u Google Drive mapi)", FileDialog.SAVE).apply {
+            val dialog = FileDialog(frame, tr("Datoteka za Google Sheets (u Google Drive mapi)", "File for Google Sheets (in your Google Drive folder)"), FileDialog.SAVE).apply {
                 file = "tlakopis-sync.csv"
                 isVisible = true
             }
@@ -222,15 +234,15 @@ fun App(state: AppState, frame: Frame) {
             }
         },
         diagnostics = {
-            val dialog = FileDialog(frame, "Spremi sirove podatke", FileDialog.SAVE).apply {
-                file = "tlakopis-sirovi-podaci.txt"
+            val dialog = FileDialog(frame, tr("Spremi sirove podatke", "Save raw data"), FileDialog.SAVE).apply {
+                file = tr("tlakopis-sirovi-podaci.txt", "tlakopis-raw-data.txt")
                 isVisible = true
             }
             dialog.file?.let { name ->
                 val file = File(dialog.directory, name)
                 deviceTask {
                     file.writeText(DeviceImport.diagnostics())
-                    "Spremljeno: ${file.absolutePath}"
+                    tr("Spremljeno", "Saved") + ": ${file.absolutePath}"
                 }
             }
         },
@@ -262,7 +274,7 @@ fun App(state: AppState, frame: Frame) {
                 val added = state.storage.insertAll(listOf(r), source = "manual")
                 state.reload()
                 showAdd = false
-                message(if (added == 1) "Mjerenje spremljeno." else "Isto mjerenje već postoji.")
+                message(if (added == 1) tr("Mjerenje spremljeno.", "Reading saved.") else tr("Isto mjerenje već postoji.", "The same reading already exists."))
             },
         )
     }
@@ -275,9 +287,9 @@ fun App(state: AppState, frame: Frame) {
                 val ok = dt == r.measuredAt || state.storage.updateDateTime(r.id, dt, state.storage.boundaries.periodFor(dt.toLocalTime()))
                 state.reload()
                 editing = null
-                if (!ok) message("Mjerenje s tim datumom i vrijednostima već postoji.")
+                if (!ok) message(tr("Mjerenje s tim datumom i vrijednostima već postoji.", "A reading with this date and values already exists."))
             },
-            onDelete = { state.storage.delete(r.id); state.reload(); editing = null; message("Mjerenje obrisano.") },
+            onDelete = { state.storage.delete(r.id); state.reload(); editing = null; message(tr("Mjerenje obrisano.", "Reading deleted.")) },
         )
     }
 }
@@ -293,7 +305,7 @@ private fun Sidebar(page: Page, onSelect: (Page) -> Unit, state: AppState) {
             Spacer(Modifier.width(10.dp))
             Column {
                 Text("Tlakopis", style = MaterialTheme.typography.titleLarge, color = BrandTeal, fontWeight = FontWeight.Bold)
-                Text("Dnevnik tlaka", style = MaterialTheme.typography.bodySmall, color = Muted)
+                Text(tr("Dnevnik tlaka", "Blood pressure log"), style = MaterialTheme.typography.bodySmall, color = Muted)
             }
         }
         Page.entries.forEach { p ->
@@ -326,14 +338,14 @@ private fun Sidebar(page: Page, onSelect: (Page) -> Unit, state: AppState) {
                 Text("Microlife BP A6 PC", style = MaterialTheme.typography.labelMedium, color = Ink)
             }
             Text(
-                state.lastDownload?.let { "Preuzeto ${it.format(DATE_FMT)} u ${it.format(TIME_FMT)}" } ?: "Još nije preuzimano",
+                state.lastDownload?.let { tr("Preuzeto", "Downloaded") + " ${it.format(DATE_FMT)} " + tr("u", "at") + " ${it.format(TIME_FMT)}" } ?: tr("Još nije preuzimano", "Not downloaded yet"),
                 style = MaterialTheme.typography.bodySmall,
                 color = Muted,
             )
             if (state.syncFile != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     AppIcon("cloud-upload", Modifier.size(16.dp))
-                    Text("Sheets sinkronizacija", style = MaterialTheme.typography.labelMedium, color = Ink)
+                    Text(tr("Sheets sinkronizacija", "Sheets sync"), style = MaterialTheme.typography.labelMedium, color = Ink)
                 }
                 state.lastSync?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
             }
@@ -355,13 +367,13 @@ private fun PageHeader(page: Page, state: AppState, actions: AppActions) {
         OutlinedButton(onClick = actions.add, modifier = Modifier.height(44.dp).pointerHoverIcon(PointerIcon.Hand)) {
             AppIcon("plus", Modifier.size(18.dp), tint = BrandTeal)
             Spacer(Modifier.width(8.dp))
-            Text("Dodaj ručno")
+            Text(tr("Dodaj ručno", "Add manually"))
         }
         if (page == Page.READINGS || page == Page.MONTH) {
             OutlinedButton(onClick = actions.exportCsv, enabled = state.readings.isNotEmpty(), modifier = Modifier.height(44.dp).pointerHoverIcon(PointerIcon.Hand)) {
                 AppIcon("file-down", Modifier.size(18.dp), tint = BrandTeal)
                 Spacer(Modifier.width(8.dp))
-                Text("Izvezi CSV")
+                Text(tr("Izvezi CSV", "Export CSV"))
             }
         }
         Button(
@@ -376,7 +388,7 @@ private fun PageHeader(page: Page, state: AppState, actions: AppActions) {
                 AppIcon("download", Modifier.size(18.dp), tint = Color.White)
             }
             Spacer(Modifier.width(8.dp))
-            Text("Preuzmi s tlakomjera")
+            Text(tr("Preuzmi s tlakomjera", "Download from monitor"))
         }
     }
 }

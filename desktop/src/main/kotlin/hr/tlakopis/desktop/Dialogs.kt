@@ -38,19 +38,19 @@ fun AddReadingDialog(boundaries: PeriodBoundaries, onDismiss: () -> Unit, onSave
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Dodaj mjerenje") },
+        title = { Text(tr("Dodaj mjerenje", "Add reading")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(sys, { sys = digits(it) }, label = { Text("Sistolički") }, singleLine = true, modifier = Modifier.width(140.dp))
-                    OutlinedTextField(dia, { dia = digits(it) }, label = { Text("Dijastolički") }, singleLine = true, modifier = Modifier.width(140.dp))
-                    OutlinedTextField(pulse, { pulse = digits(it) }, label = { Text("Puls") }, singleLine = true, modifier = Modifier.width(110.dp))
+                    OutlinedTextField(sys, { sys = digits(it) }, label = { Text(tr("Sistolički", "Systolic")) }, singleLine = true, modifier = Modifier.width(140.dp))
+                    OutlinedTextField(dia, { dia = digits(it) }, label = { Text(tr("Dijastolički", "Diastolic")) }, singleLine = true, modifier = Modifier.width(140.dp))
+                    OutlinedTextField(pulse, { pulse = digits(it) }, label = { Text(tr("Puls", "Pulse")) }, singleLine = true, modifier = Modifier.width(110.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(date, { date = it }, label = { Text("Datum (dd.mm.gggg.)") }, singleLine = true, modifier = Modifier.width(200.dp))
-                    OutlinedTextField(time, { time = it }, label = { Text("Vrijeme (hh:mm)") }, singleLine = true, modifier = Modifier.width(150.dp))
+                    OutlinedTextField(date, { date = it }, label = { Text(tr("Datum", "Date") + " ($DATE_HINT)") }, singleLine = true, modifier = Modifier.width(200.dp))
+                    OutlinedTextField(time, { time = it }, label = { Text(tr("Vrijeme", "Time") + " (hh:mm)") }, singleLine = true, modifier = Modifier.width(150.dp))
                 }
-                OutlinedTextField(note, { note = it.take(500) }, label = { Text("Napomena") }, modifier = Modifier.width(410.dp))
+                OutlinedTextField(note, { note = it.take(500) }, label = { Text(tr("Napomena", "Note")) }, modifier = Modifier.width(410.dp))
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
@@ -62,17 +62,17 @@ fun AddReadingDialog(boundaries: PeriodBoundaries, onDismiss: () -> Unit, onSave
                 val dt = parseDateTime(date, time)
                 val issues = if (s != null && d != null) ReadingValidator.validate(s, d, p) else emptyList()
                 error = when {
-                    s == null || d == null -> "Upiši sistolički i dijastolički tlak."
-                    dt == null -> "Datum ili vrijeme nisu ispravni."
-                    issues.any { it is ValidationIssue.Error } -> "Vrijednosti nisu moguće – provjeri upis."
+                    s == null || d == null -> tr("Upiši sistolički i dijastolički tlak.", "Enter systolic and diastolic pressure.")
+                    dt == null -> tr("Datum ili vrijeme nisu ispravni.", "Date or time is not valid.")
+                    issues.any { it is ValidationIssue.Error } -> tr("Vrijednosti nisu moguće – provjeri upis.", "These values are not possible – please check.")
                     else -> null
                 }
                 if (error == null) {
                     onSave(Reading(measuredAt = dt!!, systolic = s!!, diastolic = d!!, pulse = p, period = boundaries.periodFor(dt.toLocalTime()), note = note.trim().ifEmpty { null }))
                 }
-            }) { Text("Spremi") }
+            }) { Text(tr("Spremi", "Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Odustani") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Odustani", "Cancel")) } },
     )
 }
 
@@ -89,29 +89,29 @@ fun EditReadingDialog(reading: Reading, onDismiss: () -> Unit, onSave: (String?,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(date, { date = it }, label = { Text("Datum (dd.mm.gggg.)") }, singleLine = true, modifier = Modifier.width(200.dp))
-                    OutlinedTextField(time, { time = it }, label = { Text("Vrijeme (hh:mm)") }, singleLine = true, modifier = Modifier.width(150.dp))
+                    OutlinedTextField(date, { date = it }, label = { Text(tr("Datum", "Date") + " ($DATE_HINT)") }, singleLine = true, modifier = Modifier.width(200.dp))
+                    OutlinedTextField(time, { time = it }, label = { Text(tr("Vrijeme", "Time") + " (hh:mm)") }, singleLine = true, modifier = Modifier.width(150.dp))
                 }
-                OutlinedTextField(note, { note = it.take(500) }, label = { Text("Napomena") }, modifier = Modifier.width(400.dp))
+                OutlinedTextField(note, { note = it.take(500) }, label = { Text(tr("Napomena", "Note")) }, modifier = Modifier.width(400.dp))
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (confirmDelete) Text("Klikni \"Obriši\" još jednom za potvrdu.", color = MaterialTheme.colorScheme.error)
+                if (confirmDelete) Text(tr("Klikni \"Obriši\" još jednom za potvrdu.", "Click \"Delete\" again to confirm."), color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 val dt = parseDateTime(date, time)
-                if (dt == null) error = "Datum ili vrijeme nisu ispravni." else onSave(note, dt)
-            }) { Text("Spremi") }
+                if (dt == null) error = tr("Datum ili vrijeme nisu ispravni.", "Date or time is not valid.") else onSave(note, dt)
+            }) { Text(tr("Spremi", "Save")) }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { if (confirmDelete) onDelete() else confirmDelete = true }) { Text("Obriši") }
-                TextButton(onClick = onDismiss) { Text("Zatvori") }
+                TextButton(onClick = { if (confirmDelete) onDelete() else confirmDelete = true }) { Text(tr("Obriši", "Delete")) }
+                TextButton(onClick = onDismiss) { Text(tr("Zatvori", "Close")) }
             }
         },
     )
 }
 
 fun parseDateTime(date: String, time: String): LocalDateTime? = runCatching {
-    LocalDateTime.of(LocalDate.parse(date.trim().let { if (it.endsWith('.')) it else "$it." }, DATE_FMT), LocalTime.parse(time.trim(), TIME_FMT))
+    LocalDateTime.of(LocalDate.parse(date.trim().let { if (I18n.lang == Lang.HR && !it.endsWith('.')) "$it." else it }, DATE_FMT), LocalTime.parse(time.trim(), TIME_FMT))
 }.getOrNull()

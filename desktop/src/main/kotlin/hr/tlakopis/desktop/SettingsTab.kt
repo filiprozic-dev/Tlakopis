@@ -31,54 +31,67 @@ fun SettingsPage(state: AppState, actions: AppActions) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 32.dp, end = 32.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        SettingsCard("Tlakomjer", "usb", "Microlife BP A6 PC spojen USB kabelom. Stari Microlife program mora biti zatvoren.") {
+        SettingsCard(tr("Tlakomjer", "Monitor"), "usb", tr("Microlife BP A6 PC spojen USB kabelom. Stari Microlife program mora biti zatvoren.", "Microlife BP A6 PC connected by USB cable. The old Microlife software must be closed.")) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = actions.setClock, enabled = !state.busy, colors = ButtonDefaults.buttonColors(containerColor = BrandTeal)) {
                     AppIcon("clock", Modifier.size(18.dp), tint = androidx.compose.ui.graphics.Color.White)
                     Spacer(Modifier.size(8.dp))
-                    Text("Postavi sat tlakomjera")
+                    Text(tr("Postavi sat tlakomjera", "Set monitor clock"))
                 }
-                OutlinedButton(onClick = actions.diagnostics, enabled = !state.busy) { Text("Spremi sirove podatke…") }
+                OutlinedButton(onClick = actions.diagnostics, enabled = !state.busy) { Text(tr("Spremi sirove podatke…", "Save raw data…")) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = state.autoSetClock, onCheckedChange = state::changeAutoSetClock)
-                Text("Kod svakog preuzimanja postavi sat tlakomjera prema računalu")
+                Text(tr("Kod svakog preuzimanja postavi sat tlakomjera prema računalu", "Set the monitor clock from this computer on every download"))
             }
             Text(
-                "Sirovi podaci služe za dekodiranje polja koja još nisu poznata (AFIB, MAM, baterija). Datoteku možeš poslati za analizu.",
+                tr("Sirovi podaci služe za dekodiranje polja koja još nisu poznata (AFIB, MAM, baterija). Datoteku možeš poslati za analizu.", "Raw data helps decode fields that are not known yet (AFIB, MAM, battery). You can send the file for analysis."),
                 style = MaterialTheme.typography.bodySmall,
                 color = Muted,
             )
         }
 
         SettingsCard(
-            "Sinkronizacija s Google Sheetsom",
+            tr("Sinkronizacija s Google Sheetsom", "Google Sheets sync"),
             "cloud-upload",
-            "Kod pokretanja i nakon svake promjene program zapiše sva mjerenja u odabranu datoteku u Google Drive mapi. Skripta u tvom Google Sheetu je zatim učita.",
+            tr("Kod pokretanja i nakon svake promjene program zapiše sva mjerenja u odabranu datoteku u Google Drive mapi. Skripta u tvom Google Sheetu je zatim učita.", "On start and after every change, the app writes all readings to the chosen file in your Google Drive folder. A script in your Google Sheet then loads it."),
         ) {
-            Text("Datoteka: ${state.syncFile?.absolutePath ?: "nije odabrana"}", style = MaterialTheme.typography.bodyMedium)
+            Text(tr("Datoteka", "File") + ": ${state.syncFile?.absolutePath ?: tr("nije odabrana", "not selected")}", style = MaterialTheme.typography.bodyMedium)
             state.lastSync?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = actions.chooseSyncFile) { Text(if (state.syncFile == null) "Odaberi datoteku…" else "Promijeni…") }
+                OutlinedButton(onClick = actions.chooseSyncFile) { Text(if (state.syncFile == null) tr("Odaberi datoteku…", "Choose file…") else tr("Promijeni…", "Change…")) }
                 if (state.syncFile != null) {
-                    OutlinedButton(onClick = { state.sync() }) { Text("Izvezi sada") }
-                    TextButton(onClick = { state.changeSyncFile(null) }) { Text("Isključi") }
+                    OutlinedButton(onClick = { state.sync() }) { Text(tr("Izvezi sada", "Export now")) }
+                    TextButton(onClick = { state.changeSyncFile(null) }) { Text(tr("Isključi", "Turn off")) }
                 }
             }
         }
 
-        SettingsCard("Procjena tlaka", "heart-pulse", "Prema kojim se smjernicama određuje status mjerenja.") {
+        SettingsCard(tr("Jezik", "Language"), "settings", null) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GuidelineButton("Europske (ESC/ESH)", Guideline.ESC_ESH, state)
-                GuidelineButton("Američke (AHA)", Guideline.AHA, state)
+                Lang.entries.forEach { l ->
+                    if (I18n.lang == l) Button(onClick = {}, colors = ButtonDefaults.buttonColors(containerColor = BrandTeal)) { Text(l.label) }
+                    else OutlinedButton(onClick = { state.changeLanguage(l) }) { Text(l.label) }
+                }
             }
         }
 
-        SettingsCard("Podaci i napomena", "settings", null) {
-            Text("Mjerenja se spremaju samo na ovo računalo: ${Storage.defaultFile().absolutePath}", style = MaterialTheme.typography.bodyMedium)
+        SettingsCard(tr("Procjena tlaka", "Blood pressure rating"), "heart-pulse", tr("Prema kojim se smjernicama određuje status mjerenja.", "Which guidelines are used to rate each reading.")) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GuidelineButton(tr("Europske (ESC/ESH)", "European (ESC/ESH)"), Guideline.ESC_ESH, state)
+                GuidelineButton(tr("Američke (AHA)", "American (AHA)"), Guideline.AHA, state)
+            }
+        }
+
+        SettingsCard(tr("Podaci i napomena", "Data and disclaimer"), "settings", null) {
+            Text(tr("Mjerenja se spremaju samo na ovo računalo", "Readings are stored only on this computer") + ": ${Storage.defaultFile().absolutePath}", style = MaterialTheme.typography.bodyMedium)
             Text(
-                "Tlakopis nije medicinski uređaj i ne zamjenjuje savjet liječnika. Komunikacija s tlakomjerom temelji se na otvorenom kodu " +
-                    "projekata joergmlpts/blood-pressure-monitor i phako/bpm (MIT). Ikone: Lucide (ISC). Font: Figtree (OFL).",
+                tr(
+                    "Tlakopis nije medicinski uređaj i ne zamjenjuje savjet liječnika. Komunikacija s tlakomjerom temelji se na otvorenom kodu " +
+                        "projekata joergmlpts/blood-pressure-monitor i phako/bpm (MIT). Ikone: Lucide (ISC). Font: Figtree (OFL).",
+                    "Tlakopis is not a medical device and does not replace a doctor's advice. Communication with the monitor is based on the open-source " +
+                        "projects joergmlpts/blood-pressure-monitor and phako/bpm (MIT). Icons: Lucide (ISC). Font: Figtree (OFL).",
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = Muted,
             )

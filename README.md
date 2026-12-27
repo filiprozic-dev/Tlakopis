@@ -1,84 +1,92 @@
 # Tlakopis
 
-**Besplatan program za Windows i Android za praćenje krvnog tlaka – i otvorena zamjena za stari Microlife program
-za tlakomjer Microlife BP A6 PC (AFIB).** Bez oglasa, bez računa, bez slanja podataka na internet.
+**A free, open-source blood pressure app for Windows – and a modern replacement for the outdated Microlife software
+(Blood Pressure Analyzer, BPA) for the Microlife BP A6 PC / BP A6 PC AFIB monitor.**
+No ads, no account, nothing is sent to the internet. English and Croatian user interface.
 
-> **English:** Tlakopis is a free, open-source (MIT) Windows app that downloads readings from the
-> **Microlife BP A6 PC / BP A6 PC AFIB** blood pressure monitor over USB – a modern replacement for the outdated
-> *Microlife Blood Pressure Analyzer* (BPA) software that still needs .NET 2.0. It also sets the monitor's clock,
-> fixes readings with a wrong year, shows monthly averages and trends, and exports to CSV / Google Sheets.
-> The UI is currently in Croatian. The USB protocol is documented in [docs/MICROLIFE_PROTOCOL.md](docs/MICROLIFE_PROTOCOL.md).
-> Download: [Releases → test-build](https://github.com/filiprozic-dev/Tlakopis/releases/tag/test-build) → `Tlakopis-setup.msi`.
+🇭🇷 [Na hrvatskom ↓](#na-hrvatskom)
 
-![Pregled](docs/screenshots/pregled.png)
+![Overview](docs/screenshots/overview.png)
 
-## Imaš Microlife BP A6 PC?
-Originalni Microlife program (BPA) je zastario i traži .NET 2.0. Tlakopis je moderna, besplatna zamjena:
+## Download
+1. Open [Releases → test-build](https://github.com/filiprozic-dev/Tlakopis/releases/tag/test-build) and download `Tlakopis-setup.msi`.
+2. Run the installer. Windows may warn about an unknown publisher: click "More info" → "Run anyway".
+3. Connect the monitor with its USB cable and click **Download from monitor**. Close the old Microlife software first.
 
-- preuzima sva mjerenja s tlakomjera preko USB-a (više mjerenja dnevno, svako u svom redu),
-- postavlja datum i sat tlakomjera prema računalu,
-- ispravlja mjerenja s krivom godinom (npr. 2049 zbog krivo podešenog sata), i za sva buduća preuzimanja,
-- ne uvozi dva puta ono što je već preneseno, čak ni nakon brisanja,
-- prikazuje zadnje mjerenje, prosjeke 7 i 30 dana, prosjeke po dobu dana i mjesecu te graf,
-- procjenjuje tlak prema europskim (ESC/ESH) ili američkim (AHA) smjernicama,
-- izvozi u CSV za Excel i automatski sinkronizira s Google Sheetsom,
-- radi na Windows 10/11, podaci ostaju samo na tvom računalu.
+The language follows Windows (Croatian or English) and can be changed in **Settings → Language**.
+A new version installs over the old one; your readings are kept.
 
-Provjereno s tlakomjerom **Microlife BP A6 PC AFIB**. Drugi Microlife tlakomjeri s istim USB protokolom
-mogli bi raditi, ali nisu testirani – javi u
-[Issues](https://github.com/filiprozic-dev/Tlakopis/issues) radi li tvoj model.
+## Do you own a Microlife BP A6 PC?
+The original Microlife BPA software is outdated and still needs .NET 2.0. Tlakopis does the job on Windows 10/11:
 
-| Mjerenja | Mjesečni pregled |
+- downloads all readings from the monitor over USB (several readings a day, each on its own row),
+- sets the monitor's date and time from your computer,
+- fixes readings with a wrong year (e.g. 2049 after the clock was set wrong) – also for every future download,
+- never imports the same reading twice, not even after you delete it,
+- shows the latest reading, 7- and 30-day averages, averages by time of day and month, and a trend chart,
+- rates blood pressure according to European (ESC/ESH) or American (AHA) guidelines,
+- exports to CSV for Excel and can keep a Google Sheet up to date automatically ([how-to](tools/google-sheets/README.md)),
+- keeps your data only on your computer.
+
+Tested with the **Microlife BP A6 PC AFIB**. Other Microlife monitors that use the same USB protocol might work but
+are untested – please tell us in [Issues](https://github.com/filiprozic-dev/Tlakopis/issues) whether yours does.
+The USB protocol is documented in [docs/MICROLIFE_PROTOCOL.md](docs/MICROLIFE_PROTOCOL.md).
+
+| Readings | Monthly overview |
 |---|---|
-| ![Mjerenja](docs/screenshots/mjerenja.png) | ![Mjesečno](docs/screenshots/mjesecno.png) |
+| ![Readings](docs/screenshots/readings.png) | ![Monthly](docs/screenshots/monthly.png) |
 
-<sub>Slike prikazuju izmišljena mjerenja.</sub>
-
-## Kome je namijenjena
-- Prvenstveno Filipu za osobnu upotrebu, ali tako da je može podijeliti s prijateljima i bilo kim drugim (javno na Google Playu).
-- Android aplikacija za unos mjerenja, Windows program za tlakomjere Microlife s USB-om.
+<sub>Screenshots show invented readings.</sub>
 
 ## Status
-- **Android (2026-12-11):** MVP – unos/uređivanje/brisanje mjerenja, automatsko doba dana, procjena tlaka (ESC/ESH ili AHA), mjesečni pregled, postavke.
-- **Windows v1.1 (2026-12-27):** preuzimanje s tlakomjera Microlife BP A6 PC (provjereno s pravim uređajem), postavljanje sata tlakomjera, ispravak krive godine, ručni unos i uređivanje, popis, mjesečni pregled s grafom, izvoz CSV, automatska sinkronizacija s Google Sheetsom ([upute](tools/google-sheets/README.md)).
-- **Windows v1.2 (2026-12-27):** novi izgled (bočni izbornik, početni pregled sa zadnjim mjerenjem, prosjecima 7/30 dana i grafom s vrijednostima pod mišem).
-- Sljedeće: dekodirati AFIB/MAM polja iz sirovih podataka, oba korisnika tlakomjera, PDF izvještaj, Play trgovina. Vidi [docs/ROADMAP.md](docs/ROADMAP.md).
+- **Windows 1.3 (2026-12-27):** English user interface, language choice in Settings, English CSV export.
+- **Windows 1.2 (2026-12-27):** new design – sidebar, overview with latest reading, 7/30-day averages and a chart with hover values.
+- **Windows 1.1 (2026-12-27):** download from the Microlife BP A6 PC (verified on a real device), set monitor clock, year correction,
+  manual entry and editing, monthly overview, CSV export, automatic Google Sheets sync.
+- **Android (2026-12-11):** MVP for manual entry (test APK in the same release; not on Google Play yet).
+- Next: decode the AFIB/MAM fields from raw data, second user of the monitor, PDF report, Google Play. See [docs/ROADMAP.md](docs/ROADMAP.md).
+- Battery level: not available – no known command in the protocol, and Tlakopis does not send undocumented commands to a medical device.
 
-## Windows program
+## Development
+- Kotlin, Compose Multiplatform (Windows), Jetpack Compose (Android), SQLite. Build: `./gradlew :core:test :app:assembleDebug :desktop:test`.
+- Windows app: `./gradlew :desktop:run`; installer: `./gradlew :desktop:packageMsi` (on Windows).
+- Modules: `core/` (logic and monitor protocol, no Android), `app/` (Android), `desktop/` (Windows).
+- GitHub Actions builds the APK and MSI on every push to `main` and publishes them as the `test-build` release.
+- Project documentation in `docs/` (decision log, roadmap, tech spec) is written in Croatian.
+
+| Path | Content |
+|---|---|
+| `core/`, `app/`, `desktop/` | Code |
+| `docs/MICROLIFE_PROTOCOL.md` | USB protocol of the Microlife BP A6 PC (English) |
+| `docs/TECH_SPEC.md` | Technical specification |
+| `docs/DECISIONS.md` | Decision log |
+| `docs/ROADMAP.md`, `docs/OPEN_QUESTIONS.md` | Roadmap and open questions |
+| `docs/SHEETS_ANALYSIS.md` | Analysis of the original Google Sheets log |
+| `tools/google-sheets/` | Apps Script for Google Sheets sync |
+| `CLAUDE.md` | Instructions for AI coding sessions |
+
+## Principles
+1. **Privacy first** – data stays on your device; no server, analytics or ads.
+2. **Easy for older users** – large numbers, few steps.
+3. **Not a medical device** – Tlakopis records and displays readings; it does not diagnose. Ask your doctor.
+
+## Credits
+Communication with the monitor is based on the open-source work of
+[joergmlpts/blood-pressure-monitor](https://github.com/joergmlpts/blood-pressure-monitor) and [phako/bpm](https://github.com/phako/bpm).
+Icons: [Lucide](https://lucide.dev) (ISC). Font: [Figtree](https://github.com/erikdkennedy/figtree) (OFL).
+Tlakopis is not affiliated with Microlife; "Microlife" is a trademark of its owner. License: MIT.
+
+---
+
+## Na hrvatskom
+**Tlakopis je besplatan program za praćenje krvnog tlaka za Windows i otvorena zamjena za stari Microlife program
+za tlakomjer Microlife BP A6 PC (AFIB).** Bez oglasa, bez računa, bez slanja podataka na internet.
+
 1. Otvori [Releases → test-build](https://github.com/filiprozic-dev/Tlakopis/releases/tag/test-build) i skini `Tlakopis-setup.msi`.
-2. Pokreni instalaciju (Windows može upozoriti da je izdavač nepoznat: "Više informacija" → "Svejedno pokreni").
+2. Pokreni instalaciju (ako Windows upozori na nepoznatog izdavača: "Više informacija" → "Svejedno pokreni").
 3. Spoji tlakomjer USB kabelom i klikni **Preuzmi s tlakomjera**. Stari Microlife program mora biti zatvoren.
 
-## Testna verzija na mobitelu
-1. Na mobitelu otvori [Releases → test-build](https://github.com/filiprozic-dev/Tlakopis/releases/tag/test-build) i skini `tlakopis-test.apk`.
-2. Otvori datoteku; Android će tražiti dopuštenje za instalaciju iz nepoznatih izvora (za preglednik ili Datoteke) – dopusti.
-3. Nova verzija se instalira preko stare, podaci ostaju.
+Program preuzima sva mjerenja, postavlja sat tlakomjera, ispravlja krivu godinu, ne uvozi ista mjerenja dvaput,
+prikazuje prosjeke i graf, izvozi u CSV i sinkronizira s Google Sheetsom. Jezik se bira u **Postavke → Jezik**.
 
-## Razvoj
-- Otvori mapu projekta u Android Studiju / IntelliJ IDEA, ili iz terminala: `./gradlew :core:test :app:assembleDebug`.
-- Windows program: `./gradlew :desktop:run`, instalacija: `./gradlew :desktop:packageMsi` (na Windowsima).
-- Moduli: `core/` (logika i protokol tlakomjera, bez Androida), `app/` (Android), `desktop/` (Windows).
-
-## Struktura mape
-| Putanja | Sadržaj |
-|---|---|
-| `logo/` | Izvorni logo i ikona za Play (512×512) |
-| `core/`, `app/`, `desktop/` | Kod (vidi Razvoj) |
-| `CLAUDE.md` | Upute za AI sesije (čitati prvo) |
-| `docs/MICROLIFE_PROTOCOL.md` | USB protokol tlakomjera Microlife BP A6 PC |
-| `docs/TECH_SPEC.md` | Tehnička specifikacija: model podataka, klasifikacija, ekrani, arhitektura |
-| `docs/SHEETS_ANALYSIS.md` | Analiza postojećeg Google Sheets rješenja |
-| `docs/DECISIONS.md` | Dnevnik odluka (ADR stil) |
-| `docs/OPEN_QUESTIONS.md` | Otvorena pitanja i odgovori |
-| `docs/ROADMAP.md` | Faze razvoja i objave |
-
-## Ključna načela
-1. **Privatnost prije svega** – podaci ostaju na uređaju; nema servera, analitike ni oglasa.
-2. **Jednostavno za starije korisnike** – veliki brojevi, malo koraka do unosa.
-3. **Nije medicinski uređaj** – aplikacija bilježi i prikazuje, ne dijagnosticira.
-
-## Zahvale
-Komunikacija s tlakomjerom temelji se na otvorenom radu projekata
-[joergmlpts/blood-pressure-monitor](https://github.com/joergmlpts/blood-pressure-monitor) i [phako/bpm](https://github.com/phako/bpm).
-Ikone: [Lucide](https://lucide.dev) (ISC). Font: [Figtree](https://github.com/erikdkennedy/figtree) (OFL).
-Tlakopis nije povezan s tvrtkom Microlife; "Microlife" je zaštitni znak svog vlasnika.
+![Pregled](docs/screenshots/pregled.png)

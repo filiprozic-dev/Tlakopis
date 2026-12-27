@@ -34,6 +34,19 @@ class StorageTest {
         assertTrue(csv.startsWith("\uFEFF"))
     }
 
+    @Test fun englishCsvUsesCommasAndIsoDates() {
+        val csv = CsvExport.toCsv(listOf(r.copy(note = "after coffee, tired")), Guideline.ESC_ESH, Lang.EN)
+        val lines = csv.trimStart('\uFEFF').split("\r\n")
+        assertEquals("Date,Time,Time of day,Systolic,Diastolic,Pulse,Status,Note", lines[0])
+        assertEquals("2026-01-10,07:30,Morning,128,84,66,Normal,\"after coffee, tired\"", lines[1])
+    }
+
+    @Test fun languageSettingPersists() {
+        val f = tmp()
+        Storage(f).language = Lang.EN
+        assertEquals(Lang.EN, Storage(f).language)
+    }
+
     @Test fun yearFixCorrectsExistingAndFutureImports() {
         val s = Storage(tmp())
         val wrong = r.copy(measuredAt = LocalDateTime.of(2049, 12, 24, 19, 12))

@@ -113,7 +113,7 @@ fun StatusChip(category: BpCategory, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.size(8.dp).background(category.severity.color(), CircleShape))
-        Text(category.labelHr, color = category.severity.color(), style = MaterialTheme.typography.labelMedium)
+        Text(category.label, color = category.severity.color(), style = MaterialTheme.typography.labelMedium)
     }
 }
 

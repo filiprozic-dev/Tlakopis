@@ -54,9 +54,9 @@ fun DashboardPage(state: AppState, actions: AppActions, onOpenReadings: () -> Un
             val cat = Classifier.classify(latest.systolic, latest.diastolic, state.guideline)
             AppCard(Modifier.weight(1.4f).height(220.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionLabel("Zadnje mjerenje")
+                    SectionLabel(tr("Zadnje mjerenje", "Latest reading"))
                     Spacer(Modifier.weight(1f))
-                    Text("${latest.measuredAt.format(DATE_FMT)} · ${latest.measuredAt.format(TIME_FMT)} · ${latest.period.labelHr}", style = MaterialTheme.typography.bodySmall, color = Muted)
+                    Text("${latest.measuredAt.format(DATE_FMT)} · ${latest.measuredAt.format(TIME_FMT)} · ${latest.period.label}", style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -64,28 +64,28 @@ fun DashboardPage(state: AppState, actions: AppActions, onOpenReadings: () -> Un
                     Text("/", style = MaterialTheme.typography.displayLarge, color = Line, modifier = Modifier.padding(horizontal = 10.dp))
                     BigValue(latest.diastolic.toString(), "DIA")
                     Spacer(Modifier.width(28.dp))
-                    latest.pulse?.let { BigValue(it.toString(), "PULS", small = true) }
+                    latest.pulse?.let { BigValue(it.toString(), tr("PULS", "PULSE"), small = true) }
                     Spacer(Modifier.weight(1f))
                     Text("mmHg", style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(bottom = 22.dp))
                 }
                 Spacer(Modifier.weight(1f))
                 StatusChip(cat)
             }
-            AverageCard("Prosjek 7 dana", last7, state, Modifier.weight(1f).height(220.dp))
-            AverageCard("Prosjek 30 dana", last30, state, Modifier.weight(1f).height(220.dp))
+            AverageCard(tr("Prosjek 7 dana", "7-day average"), last7, state, Modifier.weight(1f).height(220.dp))
+            AverageCard(tr("Prosjek 30 dana", "30-day average"), last30, state, Modifier.weight(1f).height(220.dp))
         }
 
         AppCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Zadnjih 30 dana", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Zadnjih 30 dana", "Last 30 days"), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.weight(1f))
                 ChartLegend()
             }
             Spacer(Modifier.height(4.dp))
-            Text("Dnevni prosjek. Prijeđi mišem preko grafa za vrijednosti.", style = MaterialTheme.typography.bodySmall, color = Muted)
+            Text(tr("Dnevni prosjek. Prijeđi mišem preko grafa za vrijednosti.", "Daily average. Hover over the chart to see values."), style = MaterialTheme.typography.bodySmall, color = Muted)
             Spacer(Modifier.height(12.dp))
             if (days.size < 2) {
-                Text("Za graf su potrebna mjerenja iz barem dva dana u zadnjih 30 dana.", color = Muted, modifier = Modifier.padding(vertical = 40.dp))
+                Text(tr("Za graf su potrebna mjerenja iz barem dva dana u zadnjih 30 dana.", "The chart needs readings from at least two days in the last 30 days."), color = Muted, modifier = Modifier.padding(vertical = 40.dp))
             } else {
                 TrendChart(days, from, today, Modifier.fillMaxWidth().height(280.dp))
             }
@@ -93,9 +93,9 @@ fun DashboardPage(state: AppState, actions: AppActions, onOpenReadings: () -> Un
 
         AppCard(Modifier.fillMaxWidth(), padding = 0.dp) {
             Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Nedavna mjerenja", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Nedavna mjerenja", "Recent readings"), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onOpenReadings, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) { Text("Sva mjerenja →") }
+                TextButton(onClick = onOpenReadings, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) { Text(tr("Sva mjerenja →", "All readings →")) }
             }
             ReadingsTableHeader()
             readings.take(6).forEach { ReadingRow(it, state, actions.edit) }
@@ -115,12 +115,12 @@ private fun AverageCard(title: String, avg: BpAverage?, state: AppState, modifie
         SectionLabel(title)
         Spacer(Modifier.height(14.dp))
         if (avg == null) {
-            Text("Nema mjerenja", style = MaterialTheme.typography.bodyLarge, color = Muted)
+            Text(tr("Nema mjerenja", "No readings"), style = MaterialTheme.typography.bodyLarge, color = Muted)
             return@AppCard
         }
         Text("${avg.systolic}/${avg.diastolic}", style = MaterialTheme.typography.displayMedium, color = Ink)
         Text(
-            "mmHg" + (avg.pulse?.let { " · puls $it" } ?: ""),
+            "mmHg" + (avg.pulse?.let { " · " + tr("puls", "pulse") + " $it" } ?: ""),
             style = MaterialTheme.typography.bodyMedium,
             color = Muted,
         )
@@ -128,7 +128,7 @@ private fun AverageCard(title: String, avg: BpAverage?, state: AppState, modifie
         Row(verticalAlignment = Alignment.CenterVertically) {
             StatusChip(Classifier.classify(avg.systolic, avg.diastolic, state.guideline))
             Spacer(Modifier.weight(1f))
-            Text("${avg.count} mj.", style = MaterialTheme.typography.bodySmall, color = Muted)
+            Text("${avg.count} " + tr("mj.", "readings"), style = MaterialTheme.typography.bodySmall, color = Muted)
         }
     }
 }
@@ -139,15 +139,15 @@ private fun EmptyState(actions: AppActions) {
         AppCard(Modifier.width(520.dp), padding = 40.dp) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppIcon("heart-pulse", Modifier.size(48.dp), tint = BrandRed)
-                Text("Još nema mjerenja", style = MaterialTheme.typography.headlineSmall)
+                Text(tr("Još nema mjerenja", "No readings yet"), style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Spoji tlakomjer USB kabelom i klikni \"Preuzmi s tlakomjera\", ili dodaj mjerenje ručno.",
+                    tr("Spoji tlakomjer USB kabelom i klikni \"Preuzmi s tlakomjera\", ili dodaj mjerenje ručno.", "Connect the monitor with a USB cable and click \"Download from monitor\", or add a reading manually."),
                     style = MaterialTheme.typography.bodyLarge,
                     color = Muted,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = actions.add) { Text("Dodaj ručno") }
+                OutlinedButton(onClick = actions.add) { Text(tr("Dodaj ručno", "Add manually")) }
             }
         }
     }

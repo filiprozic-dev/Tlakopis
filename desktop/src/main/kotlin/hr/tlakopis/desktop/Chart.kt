@@ -38,13 +38,14 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
-private val DAY_FMT = DateTimeFormatter.ofPattern("d.M.")
+private val DAY_HR = DateTimeFormatter.ofPattern("d.M.")
+private val DAY_EN = DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH)
 
 @Composable
 fun ChartLegend() = Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-    LegendItem(BrandRed, "Sistolički (SYS)", dashed = false)
-    LegendItem(BrandTeal, "Dijastolički (DIA)", dashed = true)
-    LegendItem(Color(0xFFB91C1C).copy(alpha = 0.5f), "Granica 140/90", dashed = true, thin = true)
+    LegendItem(BrandRed, tr("Sistolički (SYS)", "Systolic (SYS)"), dashed = false)
+    LegendItem(BrandTeal, tr("Dijastolički (DIA)", "Diastolic (DIA)"), dashed = true)
+    LegendItem(Color(0xFFB91C1C).copy(alpha = 0.5f), tr("Granica 140/90", "Limit 140/90"), dashed = true, thin = true)
 }
 
 @Composable
@@ -104,7 +105,7 @@ fun TrendChart(days: List<DaySummary>, from: LocalDate, to: LocalDate, modifier:
         val step = (span / 6).toLong().coerceAtLeast(1)
         var d = from
         while (!d.isAfter(to)) {
-            val label = measurer.measure(d.format(DAY_FMT), axis)
+            val label = measurer.measure(d.format(if (I18n.lang == Lang.EN) DAY_EN else DAY_HR), axis)
             drawText(label, topLeft = Offset(x(d) - label.size.width / 2, top + h + 8f))
             d = d.plusDays(step)
         }
@@ -128,7 +129,7 @@ fun TrendChart(days: List<DaySummary>, from: LocalDate, to: LocalDate, modifier:
             if (abs(nx - hx) < 40f) {
                 drawLine(Muted.copy(alpha = 0.4f), Offset(nx, top), Offset(nx, top + h), 1.5f)
                 val text = "${nearest.date.format(DATE_FMT)}  ${nearest.overall.systolic}/${nearest.overall.diastolic}" +
-                    (nearest.overall.pulse?.let { " · puls $it" } ?: "") + " · ${nearest.overall.count}×"
+                    (nearest.overall.pulse?.let { " · " + tr("puls", "pulse") + " $it" } ?: "") + " · ${nearest.overall.count}×"
                 val layout = measurer.measure(text, tip)
                 val bw = layout.size.width + 20f
                 val bx = (nx + 12f).coerceAtMost(size.width - bw)

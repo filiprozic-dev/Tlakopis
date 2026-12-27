@@ -186,6 +186,11 @@ class Storage(file: File = defaultFile()) {
         get() = get("sync_file")?.takeIf { it.isNotBlank() }?.let(::File)
         set(v) { put("sync_file", v?.absolutePath ?: "") }
 
+    /** Jezik sučelja; null = prema jeziku Windowsa. */
+    var language: Lang?
+        get() = get("language")?.let { runCatching { Lang.valueOf(it) }.getOrNull() }
+        set(v) { put("language", v?.name ?: "") }
+
     var lastDownload: LocalDateTime?
         get() = get("last_download")?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
         set(v) { put("last_download", v?.withNano(0)?.toString() ?: "") }

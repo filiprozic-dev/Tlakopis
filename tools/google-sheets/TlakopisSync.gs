@@ -50,6 +50,12 @@ function syncTlakopis() {
     return row;
   });
 
+  // Sigurnost: prazna datoteka nikad ne briše postojeća mjerenja u Sheetu.
+  if (!values.length) {
+    ss.toast('Datoteka nema mjerenja – Sheet nije mijenjan.', 'Tlakopis');
+    return;
+  }
+
   sheet.getRange(1, 1, 1, width).setValues([header]).setFontWeight('bold');
   const last = Math.max(sheet.getLastRow(), 2);
   sheet.getRange(2, 1, last - 1, width).clearContent();

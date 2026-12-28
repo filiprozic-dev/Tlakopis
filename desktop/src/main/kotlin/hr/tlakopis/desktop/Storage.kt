@@ -9,7 +9,10 @@ import java.sql.Connection
 import java.sql.DriverManager
 import java.time.LocalDateTime
 
-/** Lokalna SQLite baza, na Windowsima u %LOCALAPPDATA%\Tlakopis\tlakopis.db. */
+/**
+ * Lokalna SQLite baza, na Windowsima u %APPDATA%\Tlakopis\tlakopis.db.
+ * Ne smije biti u %LOCALAPPDATA%\Tlakopis – tamo se instalira program i MSI kod nadogradnje briše cijelu mapu (D-039).
+ */
 class Storage(file: File = defaultFile()) {
     private val conn: Connection
 
@@ -88,6 +91,8 @@ class Storage(file: File = defaultFile()) {
                 for ((i, r) in readings.withIndex()) {
                     val raw = raws.getOrNull(i)
                     if (raw != null && alreadyImported(raw)) continue
+                    // UNIQUE ne hvata duplikate kad je puls prazan (NULL), zato provjera i ovdje.
+                    if (r.pulse == null && exists(r)) continue
                     st.setString(1, r.measuredAt.withSecond(0).withNano(0).toString())
                     st.setInt(2, r.systolic)
                     st.setInt(3, r.diastolic)
@@ -162,6 +167,15 @@ class Storage(file: File = defaultFile()) {
         it.executeUpdate()
     }
 
+    private fun exists(r: Reading): Boolean = conn.prepareStatement(
+        "SELECT 1 FROM reading WHERE measured_at = ? AND systolic = ? AND diastolic = ? AND pulse IS NULL",
+    ).use {
+        it.setString(1, r.measuredAt.withSecond(0).withNano(0).toString())
+        it.setInt(2, r.systolic)
+        it.setInt(3, r.diastolic)
+        it.executeQuery().use { rs -> rs.next() }
+    }
+
     private fun alreadyImported(raw: String): Boolean =
         conn.prepareStatement("SELECT 1 FROM reading WHERE raw = ? UNION SELECT 1 FROM deleted_raw WHERE raw = ?").use {
             it.setString(1, raw); it.setString(2, raw)
@@ -214,9 +228,17 @@ class Storage(file: File = defaultFile()) {
 
     companion object {
         fun defaultFile(): File {
-            val base = System.getenv("LOCALAPPDATA")?.let(::File)
+            val base = System.getenv("APPDATA")?.let(::File)
+                ?: System.getenv("LOCALAPPDATA")?.let { File(it, "TlakopisData") }
                 ?: File(System.getProperty("user.home"), ".local/share")
-            return File(base, "Tlakopis/tlakopis.db")
+            val file = File(base, "Tlakopis/tlakopis.db")
+            // Stara lokacija (do v1.3) – preseli bazu ako je još tamo.
+            val old = System.getenv("LOCALAPPDATA")?.let { File(it, "Tlakopis/tlakopis.db") }
+            if (!file.exists() && old != null && old.exists() && old != file) {
+                file.parentFile.mkdirs()
+                old.copyTo(file)
+            }
+            return file
         }
     }
 }

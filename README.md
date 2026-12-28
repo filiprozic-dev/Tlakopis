@@ -39,6 +39,7 @@ The USB protocol is documented in [docs/MICROLIFE_PROTOCOL.md](docs/MICROLIFE_PR
 <sub>Screenshots show invented readings.</sub>
 
 ## Status
+- **Windows 1.4 (2026-12-28):** readings are kept when installing a new version (database moved to `%APPDATA%\Tlakopis`); choosing an existing Google Sheets sync file loads its readings instead of overwriting it.
 - **Windows 1.3 (2026-12-27):** English user interface, language choice in Settings, English CSV export.
 - **Windows 1.2 (2026-12-27):** new design – sidebar, overview with latest reading, 7/30-day averages and a chart with hover values.
 - **Windows 1.1 (2026-12-27):** download from the Microlife BP A6 PC (verified on a real device), set monitor clock, year correction,

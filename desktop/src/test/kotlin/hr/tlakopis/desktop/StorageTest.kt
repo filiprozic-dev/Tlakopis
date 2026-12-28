@@ -41,6 +41,19 @@ class StorageTest {
         assertEquals("2026-01-10,07:30,Morning,128,84,66,Normal,\"after coffee, tired\"", lines[1])
     }
 
+    @Test fun sheetSyncFileCanBeReadBack() {
+        val f = File.createTempFile("tlakopis-sync", ".csv").also { it.deleteOnExit() }
+        val list = listOf(r.copy(note = "nakon kave, \"umoran\""), r.copy(measuredAt = r.measuredAt.plusHours(12), systolic = 135, pulse = null))
+        SheetSync.write(f, list)
+        val back = SheetSync.read(f, hr.tlakopis.core.PeriodBoundaries())
+        assertEquals(2, back.size)
+        assertEquals("nakon kave, \"umoran\"", back[0].note)
+        assertEquals(null, back[1].pulse)
+        val s = Storage(tmp())
+        assertEquals(2, s.insertAll(back, source = "sync"))
+        assertEquals(0, s.insertAll(SheetSync.read(f, hr.tlakopis.core.PeriodBoundaries()), source = "sync"))
+    }
+
     @Test fun languageSettingPersists() {
         val f = tmp()
         Storage(f).language = Lang.EN

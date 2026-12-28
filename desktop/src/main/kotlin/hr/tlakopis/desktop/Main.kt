@@ -73,7 +73,17 @@ class AppState(val storage: Storage) {
 
     init {
         storage.language?.let { I18n.lang = it }
+        // Prazna baza, a datoteka za Sheets postoji: vrati mjerenja iz nje umjesto da je prepišemo praznom.
+        if (readings.isEmpty()) syncFile?.let { importFrom(it) }
         sync()
+    }
+
+    /** Uvozi mjerenja iz postojeće datoteke za sinkronizaciju; vraća broj novih. */
+    fun importFrom(f: File): Int {
+        if (!f.exists()) return 0
+        val added = runCatching { storage.insertAll(SheetSync.read(f, storage.boundaries), source = "sync") }.getOrDefault(0)
+        readings = storage.all()
+        return added
     }
 
     fun changeLanguage(l: Lang) {
@@ -89,15 +99,20 @@ class AppState(val storage: Storage) {
 
     fun sync() {
         val f = syncFile ?: return
+        // Nikad ne prepisuj datoteku s mjerenjima praznim popisom.
+        if (readings.isEmpty() && f.exists() && f.length() > SheetSync.HEADER.length + 2) return
         lastSync = runCatching { SheetSync.write(f, readings) }
             .fold({ tr("Zadnji izvoz u", "Last export at") + " ${java.time.LocalTime.now().format(TIME_FMT)} · ${readings.size} " + tr("mjerenja", "readings") }, { tr("Izvoz nije uspio", "Export failed") + ": ${it.message}" })
     }
 
-    fun changeSyncFile(f: File?) {
+    /** Odabir datoteke: ako već postoji, prvo se iz nje učitaju mjerenja koja program nema, pa se tek onda zapisuje. */
+    fun changeSyncFile(f: File?): Int {
         storage.syncFile = f
         syncFile = f
         lastSync = null
+        val added = f?.let { importFrom(it) } ?: 0
         sync()
+        return added
     }
 
     /** Godine u budućnosti – znak krivo podešenog sata tlakomjera. */
@@ -133,7 +148,12 @@ enum class Page(private val hr: String, private val en: String, val icon: String
     val subtitle get() = tr(subHr, subEn)
 }
 
-fun main() = application {
+fun main() {
+    runCatching { javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName()) }
+    app()
+}
+
+private fun app() = application {
     val state = remember { AppState(Storage()) }
     Window(
         onCloseRequest = ::exitApplication,
@@ -224,13 +244,16 @@ fun App(state: AppState, frame: Frame) {
             message(tr("Ispravljeno $n mjerenja: $from → $to. Ispravak vrijedi i za sljedeća preuzimanja.", "Corrected $n readings: $from → $to. The correction also applies to future downloads."))
         },
         chooseSyncFile = {
-            val dialog = FileDialog(frame, tr("Datoteka za Google Sheets (u Google Drive mapi)", "File for Google Sheets (in your Google Drive folder)"), FileDialog.SAVE).apply {
-                file = "tlakopis-sync.csv"
-                isVisible = true
+            // JFileChooser umjesto FileDialog(SAVE): postojeća datoteka se učitava, ne nudi se "zamijeni".
+            val chooser = javax.swing.JFileChooser(state.syncFile?.parentFile).apply {
+                dialogTitle = tr("Datoteka za Google Sheets (u Google Drive mapi)", "File for Google Sheets (in your Google Drive folder)")
+                selectedFile = state.syncFile ?: File(currentDirectory, "tlakopis-sync.csv")
+                fileFilter = javax.swing.filechooser.FileNameExtensionFilter("CSV", "csv")
             }
-            dialog.file?.let { name ->
-                state.changeSyncFile(File(dialog.directory, if (name.endsWith(".csv", true)) name else "$name.csv"))
-                message(state.lastSync ?: "")
+            if (chooser.showDialog(frame, tr("Odaberi", "Select")) == javax.swing.JFileChooser.APPROVE_OPTION) {
+                val f = chooser.selectedFile.let { if (it.name.endsWith(".csv", true)) it else File(it.parentFile, it.name + ".csv") }
+                val added = state.changeSyncFile(f)
+                message((if (added > 0) tr("Učitano iz datoteke: $added mjerenja. ", "Loaded from file: $added readings. ") else "") + (state.lastSync ?: ""))
             }
         },
         diagnostics = {

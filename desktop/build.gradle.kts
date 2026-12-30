@@ -23,6 +23,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.hid4java)
     implementation(libs.sqlite.jdbc)
+    implementation(libs.fastexcel)
 
     testImplementation(libs.junit)
     testImplementation(kotlin("test"))
@@ -35,7 +36,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Tlakopis"
-            packageVersion = "1.4.0"
+            packageVersion = "1.5.0"
             description = "Dnevnik krvnog tlaka"
             vendor = "Tlakopis"
             copyright = "MIT licenca"

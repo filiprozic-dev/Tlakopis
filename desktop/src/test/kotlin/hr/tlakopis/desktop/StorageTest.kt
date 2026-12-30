@@ -54,6 +54,26 @@ class StorageTest {
         assertEquals(0, s.insertAll(SheetSync.read(f, hr.tlakopis.core.PeriodBoundaries()), source = "sync"))
     }
 
+    @Test fun xlsxHasSummaryAndSheetPerYear() {
+        val f = File.createTempFile("tlakopis", ".xlsx").also { it.deleteOnExit() }
+        XlsxExport.write(f, listOf(r, r.copy(measuredAt = r.measuredAt.minusYears(1), systolic = 141)), Guideline.ESC_ESH)
+        java.util.zip.ZipFile(f).use { z ->
+            val names = z.entries().toList().map { it.name }
+            assertEquals(3, names.count { it.startsWith("xl/worksheets/sheet") }, names.toString())
+            val wb = z.getInputStream(z.getEntry("xl/workbook.xml")).readBytes().decodeToString()
+            assertTrue(wb.indexOf("Sažetak") < wb.indexOf("2026") && wb.indexOf("2026") < wb.indexOf("2025"), wb)
+        }
+    }
+
+    @Test fun readingsGroupedByYearMonthDay() {
+        val list = listOf(r, r.copy(id = 2, measuredAt = r.measuredAt.plusHours(10)), r.copy(id = 3, measuredAt = r.measuredAt.minusYears(1)))
+        val g = groupByYear(list)
+        assertEquals(listOf(2026, 2025), g.map { it.year })
+        val day = g[0].months[0].days[0]
+        assertEquals(2, day.readings.size)
+        assertTrue(day.readings[0].measuredAt < day.readings[1].measuredAt)
+    }
+
     @Test fun languageSettingPersists() {
         val f = tmp()
         Storage(f).language = Lang.EN

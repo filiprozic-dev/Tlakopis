@@ -25,7 +25,7 @@ The original Microlife BPA software is outdated and still needs .NET 2.0. Tlakop
 - never imports the same reading twice, not even after you delete it,
 - shows the latest reading, 7- and 30-day averages, averages by time of day and month, and a trend chart,
 - rates blood pressure according to European (ESC/ESH) or American (AHA) guidelines,
-- exports to CSV for Excel and can keep a Google Sheet up to date automatically ([how-to](tools/google-sheets/README.md)),
+- exports to Excel (one sheet per year plus a summary) or CSV, and can keep a Google Sheet up to date automatically ([how-to](tools/google-sheets/README.md)),
 - keeps your data only on your computer.
 
 Tested with the **Microlife BP A6 PC AFIB**. Other Microlife monitors that use the same USB protocol might work but
@@ -39,6 +39,7 @@ The USB protocol is documented in [docs/MICROLIFE_PROTOCOL.md](docs/MICROLIFE_PR
 <sub>Screenshots show invented readings.</sub>
 
 ## Status
+- **Windows 1.5 (2026-12-30):** readings grouped by year, month and day (day header with average; time-of-day icons), Excel export with a summary sheet and one sheet per year.
 - **Windows 1.4 (2026-12-28):** readings are kept when installing a new version (database moved to `%APPDATA%\Tlakopis`); choosing an existing Google Sheets sync file loads its readings instead of overwriting it.
 - **Windows 1.3 (2026-12-27):** English user interface, language choice in Settings, English CSV export.
 - **Windows 1.2 (2026-12-27):** new design – sidebar, overview with latest reading, 7/30-day averages and a chart with hover values.

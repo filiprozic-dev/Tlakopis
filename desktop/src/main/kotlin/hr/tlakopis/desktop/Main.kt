@@ -173,6 +173,7 @@ class AppActions(
     val setClock: () -> Unit,
     val add: () -> Unit,
     val exportCsv: () -> Unit,
+    val exportXlsx: () -> Unit,
     val edit: (Reading) -> Unit,
     val fixYear: (Int, Int) -> Unit,
     val chooseSyncFile: () -> Unit,
@@ -202,6 +203,19 @@ fun App(state: AppState, frame: Frame) {
         }
     }
 
+    fun exportFile(ext: String, write: (File) -> Unit) {
+        val dialog = FileDialog(frame, tr("Izvezi mjerenja", "Export readings"), FileDialog.SAVE).apply {
+            file = "tlakopis-${LocalDate.now()}.$ext"
+            isVisible = true
+        }
+        dialog.file?.let { name ->
+            val file = File(dialog.directory, if (name.endsWith(".$ext", true)) name else "$name.$ext")
+            runCatching { write(file) }
+                .onSuccess { message(tr("Spremljeno", "Saved") + ": ${file.absolutePath}") }
+                .onFailure { message(tr("Izvoz nije uspio", "Export failed") + ": ${it.message}") }
+        }
+    }
+
     val actions = AppActions(
         download = {
             deviceTask {
@@ -226,18 +240,8 @@ fun App(state: AppState, frame: Frame) {
             }
         },
         add = { showAdd = true },
-        exportCsv = {
-            val dialog = FileDialog(frame, tr("Izvezi mjerenja", "Export readings"), FileDialog.SAVE).apply {
-                file = "tlakopis-${LocalDate.now()}.csv"
-                isVisible = true
-            }
-            dialog.file?.let { name ->
-                val file = File(dialog.directory, if (name.endsWith(".csv", true)) name else "$name.csv")
-                runCatching { CsvExport.write(file, state.readings, state.guideline, I18n.lang) }
-                    .onSuccess { message(tr("Spremljeno", "Saved") + ": ${file.absolutePath}") }
-                    .onFailure { message(tr("Izvoz nije uspio", "Export failed") + ": ${it.message}") }
-            }
-        },
+        exportCsv = { exportFile("csv") { CsvExport.write(it, state.readings, state.guideline, I18n.lang) } },
+        exportXlsx = { exportFile("xlsx") { XlsxExport.write(it, state.readings, state.guideline, I18n.lang) } },
         edit = { editing = it },
         fixYear = { from, to ->
             val n = state.fixYear(from, to)
@@ -393,10 +397,10 @@ private fun PageHeader(page: Page, state: AppState, actions: AppActions) {
             Text(tr("Dodaj ručno", "Add manually"))
         }
         if (page == Page.READINGS || page == Page.MONTH) {
-            OutlinedButton(onClick = actions.exportCsv, enabled = state.readings.isNotEmpty(), modifier = Modifier.height(44.dp).pointerHoverIcon(PointerIcon.Hand)) {
+            OutlinedButton(onClick = actions.exportXlsx, enabled = state.readings.isNotEmpty(), modifier = Modifier.height(44.dp).pointerHoverIcon(PointerIcon.Hand)) {
                 AppIcon("file-down", Modifier.size(18.dp), tint = BrandTeal)
                 Spacer(Modifier.width(8.dp))
-                Text(tr("Izvezi CSV", "Export CSV"))
+                Text(tr("Izvezi u Excel", "Export to Excel"))
             }
         }
         Button(

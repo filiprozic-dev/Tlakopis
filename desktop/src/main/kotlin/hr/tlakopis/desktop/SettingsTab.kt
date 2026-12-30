@@ -84,6 +84,10 @@ fun SettingsPage(state: AppState, actions: AppActions) {
         }
 
         SettingsCard(tr("Podaci i napomena", "Data and disclaimer"), "settings", null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = actions.exportXlsx, enabled = state.readings.isNotEmpty()) { Text(tr("Izvezi u Excel (list po godini)…", "Export to Excel (sheet per year)…")) }
+                OutlinedButton(onClick = actions.exportCsv, enabled = state.readings.isNotEmpty()) { Text(tr("Izvezi CSV…", "Export CSV…")) }
+            }
             Text(tr("Mjerenja se spremaju samo na ovo računalo", "Readings are stored only on this computer") + ": ${Storage.defaultFile().absolutePath}", style = MaterialTheme.typography.bodyMedium)
             Text(
                 tr(

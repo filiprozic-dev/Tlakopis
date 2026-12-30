@@ -120,8 +120,21 @@ private fun DayRow(d: DaySummary, state: AppState) {
         Text(d.date.format(DATE_FMT), Modifier.width(130.dp))
         Text(d.overall.fmt(), Modifier.width(140.dp), fontWeight = FontWeight.Bold)
         Box(Modifier.width(230.dp)) { StatusChip(cat) }
+        // Sva mjerenja dana po vremenu; najviše je podebljano (korisno kad ih je 5–6 dnevno).
+        val day = state.readings.filter { it.measuredAt.toLocalDate() == d.date }.sortedBy { it.measuredAt }
+        val max = day.maxByOrNull { it.systolic * 1000 + it.diastolic }
         Text(
-            DayPeriod.entries.mapNotNull { p -> d.byPeriod[p]?.let { "${p.label} ${it.systolic}/${it.diastolic}" } }.joinToString("   ·   "),
+            androidx.compose.ui.text.buildAnnotatedString {
+                day.forEachIndexed { i, r ->
+                    if (i > 0) append("   ")
+                    append(r.measuredAt.format(TIME_FMT) + " ")
+                    if (r == max && day.size > 1) {
+                        pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = Ink))
+                        append("${r.systolic}/${r.diastolic}")
+                        pop()
+                    } else append("${r.systolic}/${r.diastolic}")
+                }
+            },
             color = Muted,
             modifier = Modifier.weight(1f),
         )
